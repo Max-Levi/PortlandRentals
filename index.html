@@ -1,0 +1,1398 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+<meta name="robots" content="noindex,nofollow">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Portland ME Rentals Manager</title>
+    <style>
+      :root {
+        --bg: #eef1ee;
+        --surface: #ffffff;
+        --surface-2: #f4f6f4;
+        --ink: #17211a;
+        --ink-2: #46544b;
+        --ink-3: #6d7a70;
+        --line: #d5dcd6;
+        --line-strong: #b9c4bb;
+        --brand: #1d6b38;
+        --brand-ink: #ffffff;
+        --brand-soft: #e2efe5;
+        --amber: #8a5a00;
+        --amber-bg: #fdf3dd;
+        --amber-line: #e3c98a;
+        --red: #a02318;
+        --red-bg: #fdecea;
+        --red-line: #eec0ba;
+        --blue: #1c4f7c;
+        --blue-bg: #e8f0f8;
+        --shadow: 0 1px 2px rgba(23, 33, 26, .06), 0 4px 14px rgba(23, 33, 26, .05);
+        --radius: 10px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101511;
+          --surface: #1a211c;
+          --surface-2: #212a23;
+          --ink: #e8efe9;
+          --ink-2: #b3c0b6;
+          --ink-3: #85927f;
+          --line: #334036;
+          --line-strong: #46564a;
+          --brand: #a3e3b2;
+          --brand-ink: #12291a;
+          --brand-soft: #22392a;
+          --amber: #f0c169;
+          --amber-bg: #3a2f14;
+          --amber-line: #6b571f;
+          --red: #f2a49c;
+          --red-bg: #40201c;
+          --red-line: #6e3a34;
+          --blue: #9cc3e8;
+          --blue-bg: #1d3049;
+          --shadow: 0 1px 2px rgba(0,0,0,.35), 0 4px 14px rgba(0,0,0,.25);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+      h1, h2, h3, .serif {
+        font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+      button { font: inherit; cursor: pointer; }
+      input, select, textarea {
+        font: inherit;
+        color: var(--ink);
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        border-radius: 7px;
+        padding: .45rem .6rem;
+        width: 100%;
+      }
+      input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+      textarea { min-height: 4.5rem; resize: vertical; }
+      label { display: block; font-size: .82rem; font-weight: 600; color: var(--ink-2); margin-bottom: .3rem; }
+      label .hint { font-weight: 400; color: var(--ink-3); }
+      .num { font-variant-numeric: tabular-nums; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .94em; }
+
+      /* ---------- toolbar ---------- */
+      .toolbar {
+        position: sticky; top: 0; z-index: 40;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+      }
+      .toolbar-in {
+        max-width: 1180px; margin: 0 auto; padding: .55rem 1rem;
+        display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+      }
+      .filechip {
+        display: flex; align-items: center; gap: .5rem; min-width: 0;
+        font-size: .9rem; font-weight: 600;
+      }
+      .filechip .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); flex: none; }
+      .dot.dirty { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-bg); }
+      .dot.clean { background: var(--brand); }
+      .toolbar .spacer { flex: 1; }
+      .btn {
+        display: inline-flex; align-items: center; gap: .45rem;
+        border: 1px solid var(--line-strong); background: var(--surface);
+        color: var(--ink); border-radius: 8px; padding: .42rem .8rem;
+        font-weight: 600; font-size: .9rem; white-space: nowrap;
+      }
+      .btn:hover { border-color: var(--ink-3); }
+      .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+      .btn.primary:hover { filter: brightness(1.07); }
+      .btn.danger { color: var(--red); border-color: var(--red-line); }
+      .btn.small { padding: .25rem .6rem; font-size: .84rem; min-height: 2rem; }
+      .btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+      .btn.ghost:hover { color: var(--ink); border-color: var(--line); }
+      .btn svg { flex: none; }
+
+      /* ---------- tabs ---------- */
+      .tabs {
+        max-width: 1180px; margin: 0 auto; padding: 0 1rem;
+        display: flex; gap: .25rem; overflow-x: auto; scrollbar-width: none;
+      }
+      .tabs::-webkit-scrollbar { display: none; }
+      .tab {
+        border: 0; background: transparent; color: var(--ink-2);
+        padding: .6rem .8rem; font-weight: 600; font-size: .93rem;
+        border-bottom: 3px solid transparent; white-space: nowrap; min-height: 2.75rem;
+      }
+      .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brand); }
+      .tab:hover { color: var(--ink); }
+
+      main { max-width: 1180px; margin: 0 auto; padding: 1.1rem 1rem 3.5rem; }
+      .view { display: none; }
+      .view.active { display: block; }
+
+      /* ---------- generic blocks ---------- */
+      .card {
+        background: var(--surface); border: 1px solid var(--line);
+        border-radius: var(--radius); box-shadow: var(--shadow);
+        padding: 1rem 1.1rem; margin-bottom: 1rem;
+      }
+      .card h2 { margin: 0 0 .35rem; font-size: 1.28rem; }
+      .card h3 { margin: 0 0 .35rem; font-size: 1.05rem; }
+      .sub { color: var(--ink-2); font-size: .92rem; }
+      .muted { color: var(--ink-3); }
+      .grid { display: grid; gap: 1rem; }
+      .grid.c2 { grid-template-columns: 1fr 1fr; }
+      .grid.c3 { grid-template-columns: repeat(3, 1fr); }
+      .grid.c4 { grid-template-columns: repeat(4, 1fr); }
+      @media (max-width: 900px) { .grid.c4 { grid-template-columns: 1fr 1fr; } .grid.c3 { grid-template-columns: 1fr 1fr; } }
+      @media (max-width: 640px) { .grid.c2, .grid.c3, .grid.c4 { grid-template-columns: 1fr; } }
+      .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .85rem 1rem; box-shadow: var(--shadow); }
+      .stat .k { font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+      .stat .v { font-size: 1.55rem; font-weight: 700; margin-top: .15rem; }
+      .stat .n { font-size: .85rem; color: var(--ink-2); }
+
+      .alert { border: 1px solid; border-radius: var(--radius); padding: .8rem 1rem; margin-bottom: .7rem; display: flex; gap: .7rem; align-items: flex-start; }
+      .alert svg { flex: none; margin-top: .15rem; }
+      .alert.red { background: var(--red-bg); border-color: var(--red-line); color: var(--ink); }
+      .alert.amber { background: var(--amber-bg); border-color: var(--amber-line); }
+      .alert.blue { background: var(--blue-bg); border-color: transparent; }
+      .alert.green { background: var(--brand-soft); border-color: transparent; }
+      .alert p { margin: 0; }
+      .alert .t { font-weight: 700; }
+
+      .pill { display: inline-block; font-size: .76rem; font-weight: 700; padding: .12rem .55rem; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--ink-2); vertical-align: middle; }
+      .pill.green { background: var(--brand-soft); border-color: transparent; color: var(--ink); }
+      .pill.amber { background: var(--amber-bg); border-color: var(--amber-line); color: var(--ink); }
+      .pill.red { background: var(--red-bg); border-color: var(--red-line); color: var(--ink); }
+      .pill.blue { background: var(--blue-bg); border-color: transparent; color: var(--ink); }
+
+      .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem .9rem; }
+      .form-grid .span2 { grid-column: span 2; }
+      .form-grid .span3 { grid-column: span 3; }
+      @media (max-width: 760px) { .form-grid { grid-template-columns: 1fr 1fr; } .form-grid .span3 { grid-column: span 2; } }
+      @media (max-width: 480px) { .form-grid { grid-template-columns: 1fr; } .form-grid .span2, .form-grid .span3 { grid-column: span 1; } }
+      .form-actions { display: flex; gap: .55rem; flex-wrap: wrap; margin-top: .9rem; align-items: center; }
+      .check { display: flex; gap: .55rem; align-items: flex-start; padding: .35rem 0; }
+      .check input { width: 1.15rem; height: 1.15rem; margin-top: .15rem; flex: none; accent-color: var(--brand); }
+      .check span { font-size: .93rem; }
+      .check small { display: block; color: var(--ink-3); }
+
+      table.ledger { width: 100%; border-collapse: collapse; font-size: .92rem; }
+      table.ledger th { text-align: left; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); padding: .45rem .5rem; border-bottom: 2px solid var(--line-strong); }
+      table.ledger td { padding: .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+      table.ledger td.r, table.ledger th.r { text-align: right; }
+      .tablewrap { overflow-x: auto; }
+
+      .rowline { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+      .rowline .grow { flex: 1; min-width: 0; }
+      .divider { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
+      .empty { border: 1.5px dashed var(--line-strong); border-radius: var(--radius); padding: 1.2rem; text-align: center; color: var(--ink-2); background: var(--surface-2); }
+      .empty p { margin: .2rem 0 .7rem; }
+
+      .prop-head { display: flex; gap: .7rem; align-items: flex-start; flex-wrap: wrap; }
+      .unit-list { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+      .unit-chip {
+        border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px;
+        padding: .5rem .75rem; font-weight: 600; text-align: left; min-height: 2.75rem;
+      }
+      .unit-chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+      .unit-chip small { display: block; font-weight: 400; opacity: .85; font-size: .78rem; }
+
+      .yearcard { border: 1px solid var(--line); border-radius: var(--radius); padding: .85rem 1rem; margin-bottom: .7rem; background: var(--surface); }
+      .yearcard .yh { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; }
+      .yearcard .yh .yr { font-size: 1.2rem; font-weight: 700; font-family: "Iowan Old Style", Palatino, Georgia, serif; }
+      .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .45rem .9rem; margin-top: .55rem; }
+      .kv div .k { font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); font-weight: 700; }
+      .kv div .val { font-size: .93rem; }
+
+      .result-box { border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 1rem; background: var(--surface-2); }
+      .result-box .big { font-size: 1.7rem; font-weight: 700; }
+      .calc-line { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem 0; border-bottom: 1px dotted var(--line-strong); }
+      .calc-line:last-child { border-bottom: 0; }
+      .calc-line .amt { font-variant-numeric: tabular-nums; font-family: ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
+
+      details.rule { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); margin-bottom: .6rem; box-shadow: var(--shadow); }
+      details.rule summary { padding: .8rem 1rem; font-weight: 700; cursor: pointer; list-style: none; display: flex; gap: .6rem; align-items: baseline; min-height: 2.75rem; }
+      details.rule summary::-webkit-details-marker { display: none; }
+      details.rule summary .cite { font-size: .78rem; color: var(--brand); font-weight: 700; white-space: nowrap; }
+      details.rule .body { padding: 0 1rem 1rem; color: var(--ink-2); font-size: .94rem; }
+      details.rule .body p { margin: .45rem 0; }
+      details.rule .body ul { margin: .4rem 0; padding-left: 1.2rem; }
+      details.rule .body li { margin: .25rem 0; }
+      details.rule .body strong { color: var(--ink); }
+
+      .task { display: flex; gap: .7rem; align-items: flex-start; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+      .task:last-child { border-bottom: 0; }
+      .task input[type="checkbox"] { width: 1.2rem; height: 1.2rem; margin-top: .2rem; accent-color: var(--brand); flex: none; }
+      .task .done-t { text-decoration: line-through; color: var(--ink-3); }
+
+      dialog.modal { border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); max-width: 30rem; width: calc(100vw - 2rem); padding: 1.2rem; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+      dialog.modal::backdrop { background: rgba(10, 15, 11, .5); }
+      dialog.modal h3 { margin-top: 0; }
+
+      #toast {
+        position: fixed; left: 50%; bottom: 1.1rem; transform: translateX(-50%) translateY(20px);
+        background: var(--ink); color: var(--bg); padding: .65rem 1.05rem; border-radius: 999px;
+        font-size: .9rem; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+        z-index: 90; max-width: calc(100vw - 2rem); text-align: center;
+      }
+      #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      footer.foot { max-width: 1180px; margin: 0 auto; padding: 0 1rem 2.5rem; color: var(--ink-3); font-size: .85rem; }
+      footer.foot a { color: var(--brand); }
+      a { color: var(--brand); }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <div class="toolbar-in">
+        <div class="filechip">
+          <span class="dot clean" id="dirtyDot" title="File status"></span>
+          <span class="fname" id="fileName">Untitled rentals file</span>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn" id="loadBtnTop" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
+          Load JSON
+        </button>
+        <button class="btn primary" id="saveBtnTop" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          Save JSON
+        </button>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button class="tab" role="tab" data-tab="overview" aria-selected="true" type="button">Overview</button>
+        <button class="tab" role="tab" data-tab="units" aria-selected="false" type="button">Units &amp; year history</button>
+        <button class="tab" role="tab" data-tab="calc" aria-selected="false" type="button">Rent calculator</button>
+        <button class="tab" role="tab" data-tab="compliance" aria-selected="false" type="button">Compliance</button>
+        <button class="tab" role="tab" data-tab="docs" aria-selected="false" type="button">Documents &amp; sources</button>
+        <button class="tab" role="tab" data-tab="rules" aria-selected="false" type="button">Statute rules</button>
+        <button class="tab" role="tab" data-tab="data" aria-selected="false" type="button">Data &amp; JSON</button>
+      </nav>
+    </div>
+
+    <main>
+      <section class="view active" id="view-overview" role="tabpanel"></section>
+      <section class="view" id="view-units" role="tabpanel"></section>
+      <section class="view" id="view-calc" role="tabpanel"></section>
+      <section class="view" id="view-compliance" role="tabpanel"></section>
+      <section class="view" id="view-docs" role="tabpanel"></section>
+      <section class="view" id="view-rules" role="tabpanel"></section>
+      <section class="view" id="view-data" role="tabpanel"></section>
+    </main>
+
+    <footer class="foot">
+      <p>Rules summarized from the City of Portland Code of Ordinances, Chapter 6, Articles XII–XIII (§§6-230–6-263), as amended by the November 2022 referendum (Question C), and §6-151(c) registration requirements. This app is a record-keeping and calculation aid, not legal advice — confirm close calls with Portland Housing Safety or the Rent Board. Official text: <a href="https://content.civicplus.com/api/assets/dd06aa18-8bd9-4881-8053-e61be8d9ca7b" target="_blank" rel="noopener">Portland Rent Control &amp; Tenant Protections, Ch. 6 Art. XII–XIII as amended Nov 2022 (city-hosted PDF)</a> · <a href="https://www.portlandmaine.gov/housing-safety-rent-control?contentId=0883ccbe-6aab-4dc3-869e-25d850b5db0a" target="_blank" rel="noopener">Housing Safety &amp; Rent Control page</a>. Full source list under Documents &amp; sources.</p>
+    </footer>
+
+    <input type="file" id="fileInput" accept=".json,application/json" class="sr-only" aria-label="Load a rentals JSON file" />
+    <dialog class="modal" id="confirmModal">
+      <h3 id="confirmTitle">Are you sure?</h3>
+      <p id="confirmText" class="sub"></p>
+      <div class="form-actions" style="justify-content:flex-end">
+        <button class="btn" id="confirmCancel" type="button">Cancel</button>
+        <button class="btn danger" id="confirmOk" type="button">Continue</button>
+      </div>
+    </dialog>
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+    'use strict';
+    /* ================= helpers ================= */
+    var $ = function (s, r) { return (r || document).querySelector(s); };
+    var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+    function uid() { return 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function num(v) { if (v === '' || v == null) return null; var n = parseFloat(String(v).replace(/[$,]/g, '')); return isNaN(n) ? null : n; }
+    function money(n) {
+      if (n == null || isNaN(n)) return '—';
+      return '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function money0(n) {
+      if (n == null || isNaN(n)) return '—';
+      return '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 });
+    }
+    function pct(n) { return n == null || isNaN(n) ? '—' : (Math.round(n * 100) / 100) + '%'; }
+    function todayISO() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function fmtDate(iso) {
+      if (!iso) return '—';
+      var p = String(iso).split('-'); if (p.length !== 3) return esc(iso);
+      var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return months[parseInt(p[1], 10) - 1] + ' ' + parseInt(p[2], 10) + ', ' + p[0];
+    }
+    function daysUntil(iso) {
+      if (!iso) return null;
+      var a = new Date(todayISO() + 'T00:00:00'), b = new Date(iso + 'T00:00:00');
+      return Math.round((b - a) / 86400000);
+    }
+    function addDays(iso, n) {
+      var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+    function monthsBetween(a, b) { /* whole months from a to b */
+      var da = new Date(a + 'T00:00:00'), db = new Date(b + 'T00:00:00');
+      var m = (db.getFullYear() - da.getFullYear()) * 12 + (db.getMonth() - da.getMonth());
+      if (db.getDate() < da.getDate()) m -= 1;
+      return m;
+    }
+    function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+    /* ================= state ================= */
+    var FILE_FORMAT = 'portland-rentals-manager';
+    var FILE_VERSION = 1;
+
+    function seedState() {
+      return {
+        format: FILE_FORMAT,
+        version: FILE_VERSION,
+        landlord: '',
+        properties: [
+          { id: uid(), name: '63 Kellogg', address: '63 Kellogg St', city: 'Portland', state: 'ME', zip: '04101',
+            ownerOccupied: 'unknown', licenseNo: '', notes: 'East End. Unit count, owner-occupancy, and whether the Dec 2026 city registration is a renewal or first-time filing still to confirm.' }
+        ],
+        units: [],
+        years: [],
+        tasks: [
+          { id: uid(), title: 'Give tenants the updated lease + Rental Housing Rights document, and file the signed acknowledgement', due: '2026-11-30', propertyName: '63 Kellogg', done: false, notes: 'Rights-document acknowledgement must be kept for 3 years (§6-238).' },
+          { id: uid(), title: 'File annual rental registration with the City of Portland — every unit, $55/unit', due: '2026-12-31', propertyName: '63 Kellogg', done: false, notes: 'Registration record must include current rent, increase vs. prior year + justification, banked rent, deposits, and beds/baths/kitchen for each unit (§6-151(c)).' }
+        ],
+        aip: [
+          { year: 2022, pct: 4.3 }, { year: 2023, pct: 7.0 }, { year: 2024, pct: 2.0 },
+          { year: 2025, pct: 2.5 }, { year: 2026, pct: 2.2 }, { year: 2027, pct: 2.6 }
+        ]
+      };
+    }
+
+    var state = seedState();
+    var ui = {
+      tab: 'overview',
+      unitId: null,          // selected unit in Units view
+      editYearId: null,      // year record being edited (null = adding new when form open)
+      yearFormOpen: false,
+      editUnitId: null,
+      editPropId: null,
+      fileName: null,
+      dirty: false,
+      snapshot: null,        // state copy taken before a Load replaced it
+      snapshotName: ''
+    };
+    var calc = {
+      unitId: '', rent: '', base: '', banked: '', year: new Date().getFullYear() + 1,
+      newTenancy: false, voluntary: false, bankedUse: '', proposed: '',
+      lastIncrease: '', effective: '', compliant: true,
+      termDays: '', termRent: ''
+    };
+
+    function markDirty() { ui.dirty = true; paintFileChip(); }
+    function aipFor(year) {
+      for (var i = 0; i < state.aip.length; i++) if (state.aip[i].year === Number(year)) return state.aip[i].pct;
+      return null;
+    }
+    function propById(id) { return state.properties.filter(function (p) { return p.id === id; })[0] || null; }
+    function unitById(id) { return state.units.filter(function (u) { return u.id === id; })[0] || null; }
+    function yearsForUnit(unitId) {
+      return state.years.filter(function (y) { return y.unitId === unitId; })
+        .sort(function (a, b) { return b.year - a.year; });
+    }
+    function latestYear(unitId) { var ys = yearsForUnit(unitId); return ys.length ? ys[0] : null; }
+    function bankedEnd(y) {
+      var b = num(y.bankedBegin), e = num(y.bankedEarned), u = num(y.bankedUsed);
+      if (b == null && e == null && u == null) return null;
+      return (b || 0) + (e || 0) - (u || 0);
+    }
+    function currentRent(unit) {
+      var ly = latestYear(unit.id);
+      if (ly && num(ly.rent) != null) return num(ly.rent);
+      return null;
+    }
+    function currentBanked(unit) {
+      var ly = latestYear(unit.id);
+      if (ly) { var be = bankedEnd(ly); if (be != null) return be; }
+      return null;
+    }
+
+    /* ================= toast & confirm ================= */
+    var toastTimer = null;
+    function toast(msg) {
+      var t = $('#toast'); t.textContent = msg; t.classList.add('show');
+      clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3400);
+    }
+    var confirmResolve = null;
+    function askConfirm(title, text, okLabel) {
+      $('#confirmTitle').textContent = title;
+      $('#confirmText').textContent = text;
+      $('#confirmOk').textContent = okLabel || 'Continue';
+      var d = $('#confirmModal');
+      if (typeof d.showModal === 'function') d.showModal();
+      return new Promise(function (res) { confirmResolve = res; });
+    }
+    $('#confirmOk').addEventListener('click', function () { $('#confirmModal').close(); if (confirmResolve) confirmResolve(true); });
+    $('#confirmCancel').addEventListener('click', function () { $('#confirmModal').close(); if (confirmResolve) confirmResolve(false); });
+
+    /* ================= file chip ================= */
+    function paintFileChip() {
+      $('#fileName').textContent = ui.fileName || 'Untitled rentals file';
+      var dot = $('#dirtyDot');
+      dot.className = 'dot ' + (ui.dirty ? 'dirty' : 'clean');
+      dot.title = ui.dirty ? 'Unsaved changes — use Save JSON' : 'Saved';
+    }
+
+    /* ================= tabs ================= */
+    $$('.tab').forEach(function (b) {
+      b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
+    });
+    function switchTab(name) {
+      ui.tab = name;
+      $$('.tab').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === name ? 'true' : 'false'); });
+      $$('.view').forEach(function (v) { v.classList.remove('active'); });
+      $('#view-' + name).classList.add('active');
+      render();
+    }
+    function render() {
+      if (ui.tab === 'overview') renderOverview();
+      else if (ui.tab === 'units') renderUnits();
+      else if (ui.tab === 'calc') renderCalc();
+      else if (ui.tab === 'compliance') renderCompliance();
+      else if (ui.tab === 'docs') renderDocs();
+      else if (ui.tab === 'rules') renderRules();
+      else if (ui.tab === 'data') renderData();
+      paintFileChip();
+    }
+
+    /* ================= overview ================= */
+    function dueLabel(iso) {
+      var d = daysUntil(iso);
+      if (d == null) return '';
+      if (d < 0) return Math.abs(d) + ' day' + (Math.abs(d) === 1 ? '' : 's') + ' overdue';
+      if (d === 0) return 'due today';
+      return 'in ' + d + ' day' + (d === 1 ? '' : 's');
+    }
+    function renderOverview() {
+      var el = $('#view-overview');
+      var alerts = [];
+      var cy = new Date().getFullYear();
+
+      state.tasks.filter(function (t) { return !t.done; }).forEach(function (t) {
+        var d = daysUntil(t.due);
+        if (d != null && d < 0) alerts.push({ cls: 'red', t: 'Overdue: ' + t.title, b: 'Was due ' + fmtDate(t.due) + ' (' + dueLabel(t.due) + ').' });
+        else if (d != null && d <= 45) alerts.push({ cls: 'amber', t: t.title, b: 'Due ' + fmtDate(t.due) + ' — ' + dueLabel(t.due) + '.' });
+      });
+      state.units.forEach(function (u) {
+        var p = propById(u.propertyId);
+        var where = (p ? p.name + ' · ' : '') + 'Unit ' + u.label;
+        if (num(u.baseRent) == null) alerts.push({ cls: 'amber', t: where + ': no Base Rent recorded', b: 'Base Rent (rent charged June 1, 2020, or first rent for newer units) is required for the 5% new-tenancy calculation and must be provable at registration (§6-233).' });
+        var ly = latestYear(u.id);
+        if (ly && ly.year === cy && !ly.regFiled) alerts.push({ cls: 'amber', t: where + ': ' + cy + ' city registration not marked filed', b: 'Annual registration is due Dec 31, ' + cy + ' at $55/unit (§6-151(c)).' });
+        if (ly && ly.tenant && !ly.rightsAck) alerts.push({ cls: 'amber', t: where + ': no signed rights-document acknowledgement on record', b: 'The Rental Housing Rights document must be given at the start of tenancy and on any update, with the signed acknowledgement kept 3 years (§6-238).' });
+      });
+
+      var totalRent = 0, rentCount = 0, totalBanked = 0, bankedCount = 0;
+      state.units.forEach(function (u) {
+        var r = currentRent(u); if (r != null) { totalRent += r; rentCount++; }
+        var b = currentBanked(u); if (b != null) { totalBanked += b; bankedCount++; }
+      });
+
+      var tasksSorted = state.tasks.slice().sort(function (a, b) { return (a.due || '9999') < (b.due || '9999') ? -1 : 1; });
+
+      var h = '';
+      if (alerts.length) {
+        h += alerts.map(function (a) {
+          return '<div class="alert ' + a.cls + '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><p><span class="t">' + esc(a.t) + '</span><br>' + esc(a.b) + '</p></div>';
+        }).join('');
+      } else {
+        h += '<div class="alert green"><p><span class="t">Nothing flagged.</span> No overdue or near-term deadlines, and every unit has its base rent, registration, and rights-document records in place.</p></div>';
+      }
+
+      h += '<div class="grid c4">' +
+        '<div class="stat"><div class="k">Properties</div><div class="v num">' + state.properties.length + '</div><div class="n">' + esc(state.properties.map(function (p) { return p.name; }).join(', ') || '—') + '</div></div>' +
+        '<div class="stat"><div class="k">Units tracked</div><div class="v num">' + state.units.length + '</div><div class="n">' + state.years.length + ' year records on file</div></div>' +
+        '<div class="stat"><div class="k">Current monthly rent</div><div class="v num">' + (rentCount ? money0(totalRent) : '—') + '</div><div class="n">' + (rentCount ? 'Latest recorded rent, ' + rentCount + ' unit' + (rentCount === 1 ? '' : 's') : 'Add year records to total rents') + '</div></div>' +
+        '<div class="stat"><div class="k">Banked rent available</div><div class="v num">' + (bankedCount ? money0(totalBanked) : '—') + '</div><div class="n">' + (bankedCount ? 'Unused allowable increases — they do not expire' : 'Banked balances appear from year records') + '</div></div>' +
+      '</div>';
+
+      h += '<div class="grid c2" style="margin-top:1rem">';
+      /* deadlines */
+      h += '<div class="card"><h2>Deadlines &amp; tasks</h2><p class="sub">Statutory dates and your own follow-ups, soonest first.</p>';
+      if (!tasksSorted.length) h += '<div class="empty"><p>No tasks yet.</p></div>';
+      tasksSorted.slice(0, 7).forEach(function (t) {
+        var d = daysUntil(t.due);
+        var pill = t.done ? '<span class="pill green">Done</span>'
+          : (d != null && d < 0 ? '<span class="pill red">' + dueLabel(t.due) + '</span>'
+          : (d != null && d <= 45 ? '<span class="pill amber">' + dueLabel(t.due) + '</span>' : '<span class="pill">' + dueLabel(t.due) + '</span>'));
+        h += '<div class="task"><div class="grow"><div class="' + (t.done ? 'done-t' : '') + '" style="font-weight:600">' + esc(t.title) + '</div>' +
+          '<div class="sub">' + esc(t.propertyName || '') + (t.propertyName ? ' · ' : '') + 'Due ' + fmtDate(t.due) + ' ' + pill + '</div></div></div>';
+      });
+      h += '<div class="form-actions"><button class="btn small" type="button" data-goto="compliance">Manage tasks &amp; compliance</button></div></div>';
+
+      /* AIP table */
+      var aipSorted = state.aip.slice().sort(function (a, b) { return a.year - b.year; });
+      h += '<div class="card"><h2>Allowable Increase Percentage</h2>' +
+        '<p class="sub">AIP = 70% of the Greater Boston CPI-U change, published by the city each Sept 1 for the following year (§6-234). Edit a figure if the city publishes a correction.</p>' +
+        '<div class="tablewrap"><table class="ledger"><thead><tr><th>Year</th><th class="r">AIP</th><th class="r">On $1,500 rent</th></tr></thead><tbody>' +
+        aipSorted.map(function (a) {
+          return '<tr><td class="num">' + a.year + '</td><td class="r"><input class="num" style="width:6.5rem;text-align:right" type="number" step="0.1" min="0" value="' + a.pct + '" data-aip-year="' + a.year + '" aria-label="AIP for ' + a.year + '"> %</td><td class="r num">' + money(1500 * a.pct / 100) + '/mo</td></tr>';
+        }).join('') +
+        '</tbody></table></div>' +
+        '<form id="aipAddForm" class="form-actions"><input style="max-width:8rem" type="number" name="year" placeholder="Year" min="2020" max="2100" required aria-label="New AIP year"><input style="max-width:8rem" type="number" name="pct" placeholder="AIP %" step="0.1" min="0" required aria-label="New AIP percent"><button class="btn small" type="submit">Add year</button></form>' +
+      '</div></div>';
+
+      /* properties summary */
+      h += '<div class="card"><h2>Properties</h2>';
+      if (!state.properties.length) h += '<div class="empty"><p>No properties yet.</p><button class="btn" type="button" data-goto="units">Add a property</button></div>';
+      state.properties.forEach(function (p) {
+        var units = state.units.filter(function (u) { return u.propertyId === p.id; });
+        var regDue = 0;
+        units.forEach(function (u) { var ly = latestYear(u.id); if (!ly || ly.year !== cy || !ly.regFiled) regDue++; });
+        h += '<div class="prop-head" style="padding:.55rem 0;border-bottom:1px solid var(--line)">' +
+          '<div class="grow"><div style="font-weight:700;font-size:1.05rem">' + esc(p.name) + '</div>' +
+          '<div class="sub">' + esc([p.address, p.city, p.state, p.zip].filter(Boolean).join(', ')) + '</div></div>' +
+          '<span class="pill">' + units.length + ' unit' + (units.length === 1 ? '' : 's') + '</span>' +
+          (units.length ? '<span class="pill ' + (regDue ? 'amber' : 'green') + '">' + (regDue ? regDue + ' registration' + (regDue === 1 ? '' : 's') + ' outstanding for ' + cy : cy + ' registration filed') + '</span>' : '') +
+          '<button class="btn small" type="button" data-goto="units">Open</button></div>';
+      });
+      h += '</div>';
+      el.innerHTML = h;
+
+      $$('[data-aip-year]', el).forEach(function (inp) {
+        inp.addEventListener('change', function () {
+          var y = Number(inp.getAttribute('data-aip-year')), v = num(inp.value);
+          if (v == null || v < 0) { toast('AIP must be a number, 0 or more.'); renderOverview(); return; }
+          state.aip.forEach(function (a) { if (a.year === y) a.pct = v; });
+          markDirty(); toast('AIP for ' + y + ' set to ' + v + '%.'); renderOverview();
+        });
+      });
+      var af = $('#aipAddForm', el);
+      if (af) af.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var y = Number(af.year.value), v = num(af.pct.value);
+        if (!y || v == null) return;
+        if (aipFor(y) != null) { toast('AIP for ' + y + ' already exists — edit it in the table.'); return; }
+        state.aip.push({ year: y, pct: v }); markDirty(); toast('AIP for ' + y + ' added.'); renderOverview();
+      });
+      $$('[data-goto]', el).forEach(function (b) { b.addEventListener('click', function () { switchTab(b.getAttribute('data-goto')); }); });
+    }
+
+    /* ================= units & year history ================= */
+    function exemptOptions(sel) {
+      var opts = [
+        ['', 'Covered by rent control'],
+        ['owner-occupied', 'Exempt — owner-occupied 2–4 unit building (§6-231)'],
+        ['housing-authority', 'Exempt — housing authority unit'],
+        ['institutional', 'Exempt — hospital / convent / church / extended-care facility'],
+        ['dormitory', 'Exempt — dormitory'],
+        ['subsidized', 'Exempt — publicly controlled or subsidized rent'],
+        ['adu', 'Exempt — accessory dwelling unit (ADU)']
+      ];
+      return opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === sel ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+    }
+
+    function renderUnits() {
+      var el = $('#view-units');
+      var h = '';
+
+      state.properties.forEach(function (p) {
+        var units = state.units.filter(function (u) { return u.propertyId === p.id; });
+        h += '<div class="card"><div class="prop-head"><div class="grow">' +
+          '<h2 style="margin-bottom:.1rem">' + esc(p.name) + '</h2>' +
+          '<div class="sub">' + esc([p.address, p.city, p.state, p.zip].filter(Boolean).join(', ')) +
+          (p.licenseNo ? ' · City license/registration no. ' + esc(p.licenseNo) : '') +
+          (p.ownerOccupied && p.ownerOccupied !== 'unknown' ? ' · Owner-occupied: ' + esc(p.ownerOccupied) : '') + '</div>' +
+          (p.notes ? '<div class="sub" style="margin-top:.3rem">' + esc(p.notes) + '</div>' : '') +
+          '</div>' +
+          '<button class="btn small" type="button" data-prop-edit="' + p.id + '">' + (ui.editPropId === p.id ? 'Close editor' : 'Edit property') + '</button>' +
+          '<button class="btn small danger" type="button" data-prop-del="' + p.id + '">Delete</button></div>';
+
+        if (ui.editPropId === p.id) {
+          h += '<form data-prop-form="' + p.id + '" style="margin-top:.9rem"><div class="form-grid">' +
+            '<div><label>Property name</label><input name="name" value="' + esc(p.name) + '" required></div>' +
+            '<div><label>Street address</label><input name="address" value="' + esc(p.address) + '"></div>' +
+            '<div><label>City</label><input name="city" value="' + esc(p.city) + '"></div>' +
+            '<div><label>State</label><input name="state" value="' + esc(p.state) + '"></div>' +
+            '<div><label>ZIP</label><input name="zip" value="' + esc(p.zip) + '"></div>' +
+            '<div><label>Owner-occupied?</label><select name="ownerOccupied">' +
+              ['unknown', 'yes', 'no'].map(function (v) { return '<option value="' + v + '"' + (p.ownerOccupied === v ? ' selected' : '') + '>' + (v === 'unknown' ? 'Not recorded' : (v === 'yes' ? 'Yes' : 'No')) + '</option>'; }).join('') + '</select></div>' +
+            '<div><label>City license / registration no.</label><input name="licenseNo" value="' + esc(p.licenseNo) + '"></div>' +
+            '<div class="span2"><label>Notes</label><input name="notes" value="' + esc(p.notes) + '"></div>' +
+            '</div><div class="form-actions"><button class="btn primary" type="submit">Save property</button></div></form>';
+        }
+
+        h += '<div class="unit-list">';
+        if (!units.length) h += '<span class="sub">No units added yet — unit count is yours to enter; nothing here is pre-filled.</span>';
+        units.forEach(function (u) {
+          var ly = latestYear(u.id);
+          h += '<button class="unit-chip" type="button" data-unit-sel="' + u.id + '" aria-pressed="' + (ui.unitId === u.id) + '">Unit ' + esc(u.label) +
+            '<small>' + (ly ? esc(ly.year) + ' rent ' + money(num(ly.rent)) + '/mo' : 'no year records yet') + (u.exempt ? ' · exempt' : '') + '</small></button>';
+        });
+        h += '</div>';
+
+        h += '<details style="margin-top:.7rem"><summary style="font-weight:600;cursor:pointer;padding:.3rem 0">+ Add a unit</summary>' +
+          '<form data-unit-add="' + p.id + '"><div class="form-grid">' +
+          '<div><label>Unit label <span class="hint">(e.g. 1, 2, Rear)</span></label><input name="label" required></div>' +
+          '<div><label>Bedrooms</label><input name="beds" type="number" min="0" step="1"></div>' +
+          '<div><label>Bathrooms</label><input name="baths" type="number" min="0" step="0.5"></div>' +
+          '<div><label>Kitchen</label><select name="kitchen"><option value="">Not recorded</option><option>Full kitchen</option><option>Kitchenette</option><option>Shared kitchen</option><option>None</option></select></div>' +
+          '<div><label>Base Rent ($/mo) <span class="hint">— rent on June 1, 2020 (§6-233)</span></label><input name="baseRent" type="number" min="0" step="0.01"></div>' +
+          '<div><label>Base Rent basis</label><select name="baseBasis"><option value="">Not recorded</option><option>June 1, 2020 rent</option><option>First rent — new unit</option><option>Banked Rent on re-entry</option><option>Rent Board determination</option></select></div>' +
+          '<div><label>Coverage</label><select name="exempt">' + exemptOptions('') + '</select></div>' +
+          '</div><div class="form-actions"><button class="btn primary" type="submit">Add unit</button></div></form></details>';
+        h += '</div>';
+      });
+
+      h += '<div class="card"><h3>Add a property</h3><form id="propAddForm"><div class="form-grid">' +
+        '<div><label>Property name</label><input name="name" required placeholder="e.g. 63 Kellogg"></div>' +
+        '<div><label>Street address</label><input name="address"></div>' +
+        '<div><label>City</label><input name="city" value="Portland"></div>' +
+        '<div><label>State</label><input name="state" value="ME"></div>' +
+        '<div><label>ZIP</label><input name="zip"></div>' +
+        '<div><label>Owner-occupied?</label><select name="ownerOccupied"><option value="unknown">Not recorded</option><option value="yes">Yes</option><option value="no">No</option></select></div>' +
+        '</div><div class="form-actions"><button class="btn primary" type="submit">Add property</button></div></form></div>';
+
+      /* selected unit detail */
+      var u = ui.unitId ? unitById(ui.unitId) : null;
+      if (u) h += unitDetailHTML(u);
+      else if (state.units.length) h += '<div class="empty"><p>Pick a unit above to see and edit its details and year-by-year history.</p></div>';
+
+      el.innerHTML = h;
+      wireUnits(el);
+    }
+
+    function unitDetailHTML(u) {
+      var p = propById(u.propertyId);
+      var ys = yearsForUnit(u.id);
+      var ly = ys.length ? ys[0] : null;
+      var h = '<div class="card" id="unitDetail"><div class="prop-head"><div class="grow">' +
+        '<h2 style="margin-bottom:.1rem">' + esc(p ? p.name : '') + ' — Unit ' + esc(u.label) + '</h2>' +
+        '<div class="sub">' +
+        (u.beds !== '' && u.beds != null ? esc(u.beds) + ' bed · ' : '') + (u.baths !== '' && u.baths != null ? esc(u.baths) + ' bath · ' : '') + (u.kitchen ? esc(u.kitchen) + ' · ' : '') +
+        'Base Rent ' + money(num(u.baseRent)) + '/mo' + (u.baseBasis ? ' (' + esc(u.baseBasis) + ')' : '') + '</div>' +
+        (u.exempt ? '<div style="margin-top:.35rem"><span class="pill blue">' + esc(exemptLabel(u.exempt)) + '</span></div>' : '') +
+        '</div>' +
+        '<button class="btn small" type="button" data-unit-edit="' + u.id + '">' + (ui.editUnitId === u.id ? 'Close editor' : 'Edit unit') + '</button>' +
+        '<button class="btn small danger" type="button" data-unit-del="' + u.id + '">Delete unit</button></div>';
+
+      if (ly) {
+        var be = bankedEnd(ly);
+        h += '<div class="grid c3" style="margin-top:.8rem">' +
+          '<div class="stat"><div class="k">Latest rent (' + ly.year + ')</div><div class="v num">' + money(num(ly.rent)) + '</div><div class="n">per month</div></div>' +
+          '<div class="stat"><div class="k">Banked rent balance</div><div class="v num">' + (be != null ? money(be) : '—') + '</div><div class="n">End of ' + ly.year + ' · does not expire</div></div>' +
+          '<div class="stat"><div class="k">Deposit held</div><div class="v num">' + money(num(ly.deposit)) + '</div><div class="n">Cap: one month\u2019s rent (' + money(num(ly.rent)) + ')</div></div>' +
+        '</div>';
+        if (num(ly.deposit) != null && num(ly.rent) != null && num(ly.deposit) > num(ly.rent)) {
+          h += '<div class="alert red" style="margin-top:.8rem"><p><span class="t">Deposit exceeds the statutory cap.</span> Security deposits are capped at one month\u2019s rent — ' + money(num(ly.rent)) + ' at the ' + ly.year + ' rent — and no application fee may be charged.</p></div>';
+        }
+      }
+
+      if (ui.editUnitId === u.id) {
+        h += '<form data-unit-form="' + u.id + '" style="margin-top:.9rem"><div class="form-grid">' +
+          '<div><label>Unit label</label><input name="label" value="' + esc(u.label) + '" required></div>' +
+          '<div><label>Bedrooms</label><input name="beds" type="number" min="0" step="1" value="' + esc(u.beds) + '"></div>' +
+          '<div><label>Bathrooms</label><input name="baths" type="number" min="0" step="0.5" value="' + esc(u.baths) + '"></div>' +
+          '<div><label>Kitchen</label><select name="kitchen">' + ['', 'Full kitchen', 'Kitchenette', 'Shared kitchen', 'None'].map(function (k) { return '<option value="' + k + '"' + (u.kitchen === k ? ' selected' : '') + '>' + (k || 'Not recorded') + '</option>'; }).join('') + '</select></div>' +
+          '<div><label>Base Rent ($/mo)</label><input name="baseRent" type="number" min="0" step="0.01" value="' + esc(u.baseRent) + '"></div>' +
+          '<div><label>Base Rent basis</label><select name="baseBasis">' + ['', 'June 1, 2020 rent', 'First rent — new unit', 'Banked Rent on re-entry', 'Rent Board determination'].map(function (k) { return '<option value="' + k + '"' + (u.baseBasis === k ? ' selected' : '') + '>' + (k || 'Not recorded') + '</option>'; }).join('') + '</select></div>' +
+          '<div><label>Coverage</label><select name="exempt">' + exemptOptions(u.exempt || '') + '</select></div>' +
+          '<div class="span2"><label>Notes</label><input name="notes" value="' + esc(u.notes || '') + '"></div>' +
+          '</div><div class="form-actions"><button class="btn primary" type="submit">Save unit</button></div></form>';
+      }
+
+      h += '<hr class="divider"><h3>Year-by-year history</h3>' +
+        '<p class="sub">One record per unit per year — this is the audit trail behind the banked-rent math and each year\u2019s city registration. Banked end = banked beginning + earned − used.</p>';
+
+      if (!ys.length) h += '<div class="empty"><p>No year records for this unit yet. Add the earliest year you have (2020 base year onward) and work forward — each year\u2019s banked beginning should match the prior year\u2019s banked end.</p></div>';
+
+      ys.forEach(function (y) { h += yearCardHTML(y); });
+
+      h += '<div style="margin-top:.9rem"><button class="btn" type="button" data-year-new="' + u.id + '">' + (ui.yearFormOpen && !ui.editYearId ? 'Close form' : '+ Add a year record') + '</button></div>';
+      if (ui.yearFormOpen) h += yearFormHTML(u, ui.editYearId ? state.years.filter(function (x) { return x.id === ui.editYearId; })[0] : null);
+      h += '</div>';
+      return h;
+    }
+    function exemptLabel(v) {
+      var map = { 'owner-occupied': 'Exempt — owner-occupied 2–4 unit building (§6-231)', 'housing-authority': 'Exempt — housing authority unit', 'institutional': 'Exempt — hospital / convent / church / extended-care', 'dormitory': 'Exempt — dormitory', 'subsidized': 'Exempt — publicly controlled / subsidized rent', 'adu': 'Exempt — ADU' };
+      return map[v] || v;
+    }
+
+    function yearCardHTML(y) {
+      var be = bankedEnd(y);
+      var aip = y.aipPct !== '' && y.aipPct != null ? y.aipPct : aipFor(y.year);
+      function kv(k, v) { return '<div><div class="k">' + k + '</div><div class="val">' + v + '</div></div>'; }
+      var incParts = [];
+      if (num(y.incAip)) incParts.push('AIP ' + money(num(y.incAip)));
+      if (num(y.incNewTenancy)) incParts.push('new tenancy ' + money(num(y.incNewTenancy)));
+      if (num(y.incBanked)) incParts.push('banked used ' + money(num(y.incBanked)));
+      return '<div class="yearcard"><div class="yh"><span class="yr">' + y.year + '</span>' +
+        (y.tenant ? '<span style="font-weight:600">' + esc(y.tenant) + '</span>' : '<span class="muted">Tenant not recorded</span>') +
+        '<span class="pill ' + (y.regFiled ? 'green' : 'amber') + '">' + (y.regFiled ? 'Registration filed' : 'Registration not filed') + '</span>' +
+        '<span class="pill ' + (y.rightsAck ? 'green' : 'amber') + '">' + (y.rightsAck ? 'Rights doc acknowledged' : 'Rights ack missing') + '</span>' +
+        '<span style="flex:1"></span>' +
+        '<button class="btn small" type="button" data-year-edit="' + y.id + '">Edit</button>' +
+        '<button class="btn small danger" type="button" data-year-del="' + y.id + '">Delete</button></div>' +
+        '<div class="kv">' +
+        kv('Rent charged', money(num(y.rent)) + '/mo') +
+        kv('AIP (' + y.year + ')', pct(aip == null ? null : Number(aip))) +
+        kv('Increase taken', incParts.length ? incParts.join(' + ') : '—') +
+        kv('Banked: begin → end', money(num(y.bankedBegin)) + ' → <strong>' + money(be) + '</strong>') +
+        kv('Banked earned / used', money(num(y.bankedEarned)) + ' / ' + money(num(y.bankedUsed))) +
+        kv('Notice → effective', (y.noticeDate ? fmtDate(y.noticeDate) : '—') + ' → ' + (y.effectiveDate ? fmtDate(y.effectiveDate) : '—')) +
+        kv('Registration', y.regFiled ? 'Filed ' + fmtDate(y.regDate) + ' · fee ' + money(num(y.regFee)) : 'Not filed') +
+        kv('Deposit held', money(num(y.deposit))) +
+        kv('Rights ack date', y.rightsAck ? fmtDate(y.rightsAckDate) : '—') +
+        '</div>' + (y.notes ? '<div class="sub" style="margin-top:.5rem">' + esc(y.notes) + '</div>' : '') + '</div>';
+    }
+
+    function yearFormHTML(u, y) {
+      var isNew = !y;
+      y = y || { year: new Date().getFullYear(), tenant: '', rent: '', aipPct: '', incAip: '', incNewTenancy: '', incBanked: '', bankedBegin: '', bankedEarned: '', bankedUsed: '', noticeDate: '', effectiveDate: '', regFiled: false, regDate: '', regFee: 55, deposit: '', rightsAck: false, rightsAckDate: '', notes: '' };
+      if (isNew) {
+        var prev = latestYear(u.id);
+        if (prev) { var be = bankedEnd(prev); if (be != null) y.bankedBegin = be; y.year = prev.year + 1; }
+      }
+      function f(label, name, type, val, hint) {
+        return '<div><label>' + label + (hint ? ' <span class="hint">' + hint + '</span>' : '') + '</label><input name="' + name + '" type="' + type + '" value="' + esc(val == null ? '' : val) + '"></div>';
+      }
+      return '<form data-year-form="' + u.id + '" data-year-id="' + (isNew ? '' : y.id) + '" style="margin-top:.9rem;border-top:1px solid var(--line);padding-top:.9rem">' +
+        '<h3>' + (isNew ? 'Add year record' : 'Edit ' + y.year + ' record') + '</h3><div class="form-grid">' +
+        f('Year', 'year', 'number', y.year) +
+        f('Tenant name(s)', 'tenant', 'text', y.tenant) +
+        f('Rent charged ($/mo)', 'rent', 'number', y.rent) +
+        f('AIP % that year', 'aipPct', 'number', y.aipPct, '— blank uses the AIP table') +
+        f('Increase: AIP portion ($)', 'incAip', 'number', y.incAip) +
+        f('Increase: new-tenancy 5% ($)', 'incNewTenancy', 'number', y.incNewTenancy) +
+        f('Increase: from banked rent ($)', 'incBanked', 'number', y.incBanked) +
+        f('Banked rent — beginning ($)', 'bankedBegin', 'number', y.bankedBegin) +
+        f('Banked rent — earned ($)', 'bankedEarned', 'number', y.bankedEarned, '— allowable increase not taken') +
+        f('Banked rent — used ($)', 'bankedUsed', 'number', y.bankedUsed) +
+        f('Increase notice date', 'noticeDate', 'date', y.noticeDate, '— ≥90 days before effective') +
+        f('Increase effective date', 'effectiveDate', 'date', y.effectiveDate) +
+        f('Registration fee paid ($)', 'regFee', 'number', y.regFee) +
+        f('Registration filed date', 'regDate', 'date', y.regDate) +
+        f('Security deposit held ($)', 'deposit', 'number', y.deposit, '— cap: 1 month\u2019s rent') +
+        f('Rights-doc acknowledgement date', 'rightsAckDate', 'date', y.rightsAckDate, '— keep signed copy 3 years') +
+        '<div class="span3"><label>Notes <span class="hint">— justification for the increase, notice details, anything the registration or an appeal would need</span></label><textarea name="notes">' + esc(y.notes) + '</textarea></div>' +
+        '</div>' +
+        '<label class="check"><input type="checkbox" name="regFiled"' + (y.regFiled ? ' checked' : '') + '><span>City registration filed for this year</span></label>' +
+        '<label class="check"><input type="checkbox" name="rightsAck"' + (y.rightsAck ? ' checked' : '') + '><span>Signed Rental Housing Rights acknowledgement on file</span></label>' +
+        '<div class="form-actions"><button class="btn primary" type="submit">' + (isNew ? 'Add record' : 'Save record') + '</button>' +
+        '<button class="btn" type="button" data-year-cancel>Cancel</button></div></form>';
+    }
+
+    function wireUnits(el) {
+      $$('[data-prop-edit]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editPropId = ui.editPropId === b.getAttribute('data-prop-edit') ? null : b.getAttribute('data-prop-edit'); renderUnits(); }); });
+      $$('[data-prop-del]', el).forEach(function (b) { b.addEventListener('click', function () {
+        var id = b.getAttribute('data-prop-del'), p = propById(id);
+        askConfirm('Delete property?', 'Delete ' + (p ? p.name : 'this property') + ' and all of its units and year records? This cannot be undone — Save JSON first if you need a copy.', 'Delete property').then(function (ok) {
+          if (!ok) return;
+          state.properties = state.properties.filter(function (x) { return x.id !== id; });
+          var removedUnits = state.units.filter(function (x) { return x.propertyId === id; }).map(function (x) { return x.id; });
+          state.units = state.units.filter(function (x) { return x.propertyId !== id; });
+          state.years = state.years.filter(function (x) { return removedUnits.indexOf(x.unitId) === -1; });
+          if (removedUnits.indexOf(ui.unitId) !== -1) ui.unitId = null;
+          markDirty(); toast('Property deleted.'); renderUnits();
+        });
+      }); });
+      $$('[data-prop-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
+        e.preventDefault(); var p = propById(form.getAttribute('data-prop-form')); if (!p) return;
+        ['name', 'address', 'city', 'state', 'zip', 'ownerOccupied', 'licenseNo', 'notes'].forEach(function (k) { p[k] = form[k].value.trim(); });
+        ui.editPropId = null; markDirty(); toast('Property saved.'); renderUnits();
+      }); });
+      var paf = $('#propAddForm', el);
+      if (paf) paf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        state.properties.push({ id: uid(), name: paf.name.value.trim(), address: paf.address.value.trim(), city: paf.city.value.trim(), state: paf.state.value.trim(), zip: paf.zip.value.trim(), ownerOccupied: paf.ownerOccupied.value, licenseNo: '', notes: '' });
+        markDirty(); toast('Property added.'); renderUnits();
+      });
+      $$('[data-unit-add]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var nu = { id: uid(), propertyId: form.getAttribute('data-unit-add'), label: form.label.value.trim(), beds: form.beds.value, baths: form.baths.value, kitchen: form.kitchen.value, baseRent: form.baseRent.value, baseBasis: form.baseBasis.value, exempt: form.exempt.value, notes: '' };
+        state.units.push(nu); ui.unitId = nu.id; markDirty(); toast('Unit ' + nu.label + ' added.'); renderUnits();
+      }); });
+      $$('[data-unit-sel]', el).forEach(function (b) { b.addEventListener('click', function () {
+        ui.unitId = b.getAttribute('data-unit-sel'); ui.editYearId = null; ui.yearFormOpen = false; renderUnits();
+        var d = $('#unitDetail'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }); });
+      $$('[data-unit-edit]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editUnitId = ui.editUnitId === b.getAttribute('data-unit-edit') ? null : b.getAttribute('data-unit-edit'); renderUnits(); }); });
+      $$('[data-unit-del]', el).forEach(function (b) { b.addEventListener('click', function () {
+        var id = b.getAttribute('data-unit-del'), u = unitById(id);
+        askConfirm('Delete unit?', 'Delete Unit ' + (u ? u.label : '') + ' and all of its year records? This cannot be undone.', 'Delete unit').then(function (ok) {
+          if (!ok) return;
+          state.units = state.units.filter(function (x) { return x.id !== id; });
+          state.years = state.years.filter(function (x) { return x.unitId !== id; });
+          ui.unitId = null; markDirty(); toast('Unit deleted.'); renderUnits();
+        });
+      }); });
+      $$('[data-unit-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
+        e.preventDefault(); var u = unitById(form.getAttribute('data-unit-form')); if (!u) return;
+        ['label', 'beds', 'baths', 'kitchen', 'baseRent', 'baseBasis', 'exempt', 'notes'].forEach(function (k) { u[k] = form[k].value; });
+        u.label = u.label.trim(); ui.editUnitId = null; markDirty(); toast('Unit saved.'); renderUnits();
+      }); });
+      $$('[data-year-new]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editYearId = null; ui.yearFormOpen = !ui.yearFormOpen; renderUnits(); }); });
+      $$('[data-year-edit]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editYearId = b.getAttribute('data-year-edit'); ui.yearFormOpen = true; renderUnits(); }); });
+      $$('[data-year-cancel]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editYearId = null; ui.yearFormOpen = false; renderUnits(); }); });
+      $$('[data-year-del]', el).forEach(function (b) { b.addEventListener('click', function () {
+        var id = b.getAttribute('data-year-del');
+        var y = state.years.filter(function (x) { return x.id === id; })[0];
+        askConfirm('Delete year record?', 'Delete the ' + (y ? y.year : '') + ' record for this unit? Banked-rent history depends on these records.', 'Delete record').then(function (ok) {
+          if (!ok) return;
+          state.years = state.years.filter(function (x) { return x.id !== id; });
+          markDirty(); toast('Year record deleted.'); renderUnits();
+        });
+      }); });
+      $$('[data-year-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var unitId = form.getAttribute('data-year-form'), editId = form.getAttribute('data-year-id');
+        var rec = {
+          year: Number(form.year.value), tenant: form.tenant.value.trim(), rent: form.rent.value,
+          aipPct: form.aipPct.value, incAip: form.incAip.value, incNewTenancy: form.incNewTenancy.value, incBanked: form.incBanked.value,
+          bankedBegin: form.bankedBegin.value, bankedEarned: form.bankedEarned.value, bankedUsed: form.bankedUsed.value,
+          noticeDate: form.noticeDate.value, effectiveDate: form.effectiveDate.value,
+          regFiled: form.regFiled.checked, regDate: form.regDate.value, regFee: form.regFee.value,
+          deposit: form.deposit.value, rightsAck: form.rightsAck.checked, rightsAckDate: form.rightsAckDate.value,
+          notes: form.notes.value.trim()
+        };
+        if (!rec.year) { toast('Enter a year for the record.'); return; }
+        var dep = num(rec.deposit), rent = num(rec.rent);
+        if (editId) {
+          var existing = state.years.filter(function (x) { return x.id === editId; })[0];
+          if (existing) Object.keys(rec).forEach(function (k) { existing[k] = rec[k]; });
+          toast('Year record saved.');
+        } else {
+          if (state.years.some(function (x) { return x.unitId === unitId && x.year === rec.year; })) { toast('A ' + rec.year + ' record already exists for this unit — edit it instead.'); return; }
+          rec.id = uid(); rec.unitId = unitId; state.years.push(rec);
+          toast(rec.year + ' record added.');
+        }
+        if (dep != null && rent != null && dep > rent) toast('Saved — but note: deposit exceeds the one-month cap.');
+        ui.editYearId = null; ui.yearFormOpen = false; markDirty(); renderUnits();
+      }); });
+    }
+
+    /* ================= documents & sources ================= */
+    var VERIFIED_DEFAULT = '2026-11-27';
+    var LINK = {
+      rightsDoc: 'https://content.civicplus.com/api/assets/a9616b64-2442-4645-b4e3-ffaf645b06ac',
+      statute: 'https://content.civicplus.com/api/assets/dd06aa18-8bd9-4881-8053-e61be8d9ca7b',
+      housingSafety: 'https://www.portlandmaine.gov/housing-safety-rent-control?contentId=0883ccbe-6aab-4dc3-869e-25d850b5db0a',
+      rentControlPage: 'https://edd.portlandmaine.gov/rent-control-rental-housing-rights',
+      registrationPage: 'https://www.portlandmaine.gov/long-term-rental-registration'
+    };
+    function defaultDocs() {
+      return [
+        { id: 'rights', name: 'Rental Housing Rights Document', issuer: 'City of Portland',
+          when: 'At the start of every tenancy, and again whenever the city updates it',
+          ack: 'Signed landlord/tenant acknowledgement — keep on file at least 3 years. Also post a copy in a common area of the building (§6-238).',
+          url: LINK.rightsDoc, urlLabel: 'Official document (city-hosted PDF)',
+          note: 'Use the May 2024 version — footer reads "Updated 2024/05/16". An older March 2021 version is NOT current: it wrongly states 75 days\u2019 notice for rent increases instead of 90. Its "Required Forms & Informational Material" section is the city\u2019s official checklist of what landlords must provide.',
+          verified: VERIFIED_DEFAULT },
+        { id: 'energy', name: 'Energy Efficiency Disclosure', issuer: 'Maine Public Utilities Commission (standard form)',
+          when: 'Before the tenant signs the lease or pays a deposit',
+          ack: 'Tenant signature required — retain the signed statement at least 3 years.',
+          url: 'https://www.maine.gov/mpuc/online/forms/EnergyEfficiencyDisclosure.html', urlLabel: 'Maine PUC form',
+          extraUrl: 'https://www.mainelegislature.org/legis/statutes/14/title14sec6030-C.html', extraLabel: 'Governing statute — 14 M.R.S. §6030-C',
+          note: '', verified: VERIFIED_DEFAULT },
+        { id: 'lead-pamphlet', name: 'Lead Paint Pamphlet — "Protect Your Family From Lead in Your Home"', issuer: 'U.S. Environmental Protection Agency',
+          when: 'At lease signing — pre-1978 housing only',
+          ack: 'Receipt is acknowledged by the tenant on the lead disclosure form.',
+          url: 'https://www.epa.gov/lead/protect-your-family-lead-your-home', urlLabel: 'EPA pamphlet page',
+          note: 'Applies only to housing built before 1978.', verified: VERIFIED_DEFAULT },
+        { id: 'lead-disclosure', name: 'Lead Based Paint Disclosure Form', issuer: 'State of Maine form (as listed in Portland\u2019s Rental Housing Rights document)',
+          when: 'At lease signing — pre-1978 housing only',
+          ack: 'Tenant acknowledgement required on the form.',
+          url: 'http://www.maine.gov/dep/waste/lead/documents/lease.pdf', urlLabel: 'Maine lead disclosure form (PDF)',
+          note: 'Applies only to housing built before 1978.', verified: VERIFIED_DEFAULT },
+        { id: 'smoking', name: 'Smoking Policy Disclosure', issuer: 'The landlord — no official form exists',
+          when: 'Written notice before the tenant signs the lease or pays a deposit',
+          ack: 'Signed tenant acknowledgement required — unless the smoking policy is stated in the lease itself, in which case a separate notice is not needed.',
+          url: '', urlLabel: '',
+          note: 'The official checklist lists this as "(To be drafted by the landlord)" — there is no official form or link. Governing statute: Maine 14 M.R.S. §6030-E (written notice + signed acknowledgement).',
+          verified: VERIFIED_DEFAULT },
+        { id: 'radon-pamphlet', name: 'Radon in Rental Housing Pamphlet (Tipsheet #11)', issuer: 'Maine DHHS — Maine CDC, Radiation Control Program',
+          when: 'Give to the tenant with the radon disclosure',
+          ack: 'No separate signature for the pamphlet — acknowledgement is captured on the radon disclosure form.',
+          url: 'https://www.maine.gov/dhhs/mecdc/environmental-health/rad/radon/documents/2019tipsheet11.pdf', urlLabel: 'Maine DHHS Tipsheet #11 (PDF)',
+          note: '', verified: VERIFIED_DEFAULT },
+        { id: 'radon-disclosure', name: 'Radon Disclosure Statement for Landlords (Form HHE-810)', issuer: 'Maine DHHS (standard form)',
+          when: 'At lease signing, with the radon pamphlet',
+          ack: 'Tenant signature/acknowledgement on the form.',
+          url: 'https://maine.gov/dhhs/mecdc/sites/maine.gov.dhhs.mecdc/files/Radon%20Disclosure%20Statement%20for%20Landlords%20%28HHE%20810%29.pdf', urlLabel: 'Maine DHHS form HHE-810 (PDF)',
+          extraUrl: 'https://legislature.maine.gov/statutes/14/title14sec6030-D.html', extraLabel: 'Governing statute — 14 M.R.S. §6030-D',
+          note: '', verified: VERIFIED_DEFAULT },
+        { id: 'lease', name: 'The lease itself', issuer: 'The landlord\u2019s own document',
+          when: 'Signed by landlord and tenant at the start of tenancy',
+          ack: 'Signed by both parties; give the tenant a copy.',
+          url: '', urlLabel: '',
+          note: 'No official source — this is your own document. Note: the Maine Attorney General publishes a Model Landlord-Tenant Lease in the Maine Consumer Law Guide, if you want a starting template.',
+          verified: VERIFIED_DEFAULT }
+      ];
+    }
+    function ensureStateShape() {
+      if (!Array.isArray(state.properties)) state.properties = [];
+      if (!Array.isArray(state.units)) state.units = [];
+      if (!Array.isArray(state.years)) state.years = [];
+      if (!Array.isArray(state.tasks)) state.tasks = [];
+      if (!Array.isArray(state.aip) || !state.aip.length) state.aip = seedState().aip;
+      if (!Array.isArray(state.docs) || !state.docs.length) state.docs = defaultDocs();
+      if (!Array.isArray(state.docRecords)) state.docRecords = [];
+      if (typeof state.landlord !== 'string') state.landlord = '';
+    }
+
+    function renderDocs() {
+      ensureStateShape();
+      var el = $('#view-docs');
+      var h = '';
+
+      h += '<div class="card" style="border-color:var(--brand)">' +
+        '<span class="pill green">Official checklist</span>' +
+        '<h2 style="margin-top:.45rem">Required Forms &amp; Informational Material — the city\u2019s official checklist</h2>' +
+        '<p class="sub">The checklist of documents Portland landlords must provide lives in the <strong>City of Portland Rental Housing Rights document, May 2024 version</strong> (footer: "Updated 2024/05/16"), in its "Required Forms &amp; Informational Material" section. Every row below comes from that checklist, with the source link for each document.</p>' +
+        '<div class="alert amber"><p><span class="t">Watch the version.</span> An older March 2021 version of the Rights document is still floating around and is <strong>not</strong> current — it wrongly says 75 days\u2019 rent-increase notice instead of 90. If the footer doesn\u2019t say "Updated 2024/05/16", don\u2019t use it.</p></div>' +
+        '<div class="form-actions">' +
+        '<a class="btn primary" href="' + esc(LINK.rightsDoc) + '" target="_blank" rel="noopener">Open the official checklist (Rights document, May 2024)</a>' +
+        '<a class="btn" href="' + esc(LINK.rentControlPage) + '" target="_blank" rel="noopener">City rent control &amp; rights page</a>' +
+        '<a class="btn" href="' + esc(LINK.registrationPage) + '" target="_blank" rel="noopener">Long-term rental registration page</a>' +
+        '</div>' +
+        '<p class="sub" style="margin-top:.6rem">Statute: <a href="' + esc(LINK.statute) + '" target="_blank" rel="noopener">Rent Control &amp; Tenant Protections, Ch. 6 Art. XII–XIII (§§6-230–6-263), Nov 2022 amendment (city-hosted)</a> · <a href="' + esc(LINK.housingSafety) + '" target="_blank" rel="noopener">Housing Safety &amp; Rent Control page</a> · Links last verified ' + fmtDate(VERIFIED_DEFAULT) + '.</p></div>';
+
+      h += '<p class="sub" style="margin:.2rem 0 1rem">For each document: who issues it, when it must be given, the acknowledgement you must keep, the source link, and a per-tenancy tracker. Links and verified dates are stored in your JSON file — use "Edit link" if the city or state moves one.</p>';
+
+      state.docs.forEach(function (d) { h += docCardHTML(d); });
+      el.innerHTML = h;
+      wireDocs(el);
+    }
+
+    function docCardHTML(d) {
+      var recs = state.docRecords.filter(function (r) { return r.docId === d.id; })
+        .sort(function (a, b) { return (b.givenDate || '') < (a.givenDate || '') ? -1 : 1; });
+      function kv(k, v) { return '<div><div class="k">' + k + '</div><div class="val">' + v + '</div></div>'; }
+      var h = '<div class="card"><div class="prop-head"><div class="grow"><h3>' + esc(d.name) + '</h3>' +
+        '<div class="sub">Issued by: ' + esc(d.issuer) + '</div></div>' +
+        '<span class="pill">Link verified ' + fmtDate(d.verified || VERIFIED_DEFAULT) + '</span></div>' +
+        '<div class="kv">' + kv('When it must be given', esc(d.when)) + kv('Acknowledgement to keep', esc(d.ack)) + '</div>' +
+        (d.note ? '<p class="sub" style="margin-top:.55rem">' + esc(d.note) + '</p>' : '') +
+        '<div class="form-actions">';
+      if (d.url) h += '<a class="btn small primary" href="' + esc(d.url) + '" target="_blank" rel="noopener">' + esc(d.urlLabel || 'Open source') + '</a>';
+      else h += '<span class="pill amber">No official form/link — landlord-drafted</span>';
+      if (d.extraUrl) h += '<a class="btn small" href="' + esc(d.extraUrl) + '" target="_blank" rel="noopener">' + esc(d.extraLabel || 'Statute') + '</a>';
+      h += '<button class="btn small ghost" type="button" data-doc-editlink="' + d.id + '">' + (ui.editDocId === d.id ? 'Close link editor' : 'Edit link') + '</button></div>';
+
+      if (ui.editDocId === d.id) {
+        h += '<form data-doc-linkform="' + d.id + '" style="margin-top:.8rem"><div class="form-grid">' +
+          '<div class="span2"><label>Source URL <span class="hint">— leave blank if there is no official form</span></label><input name="url" value="' + esc(d.url || '') + '" placeholder="https://…"></div>' +
+          '<div><label>Link button label</label><input name="urlLabel" value="' + esc(d.urlLabel || '') + '"></div>' +
+          '<div class="span2"><label>Statute / secondary URL</label><input name="extraUrl" value="' + esc(d.extraUrl || '') + '" placeholder="https://…"></div>' +
+          '<div><label>Secondary link label</label><input name="extraLabel" value="' + esc(d.extraLabel || '') + '"></div>' +
+          '<div><label>Last verified</label><input name="verified" type="date" value="' + esc(d.verified || VERIFIED_DEFAULT) + '"></div>' +
+          '</div><div class="form-actions"><button class="btn primary" type="submit">Save link</button></div></form>';
+      }
+
+      h += '<hr class="divider"><h3 style="font-size:.98rem">Given / acknowledged — per tenancy</h3>';
+      if (!recs.length) h += '<p class="sub">Nothing recorded yet for this document.</p>';
+      recs.forEach(function (r) {
+        var un = r.unitId ? unitById(r.unitId) : null;
+        var pr = un ? propById(un.propertyId) : null;
+        var where = r.unitId === 'common' ? 'Common area posting' : (un ? (pr ? pr.name + ' · ' : '') + 'Unit ' + un.label : 'Unit removed');
+        h += '<div class="task"><div class="grow"><div style="font-weight:600">' + esc(where) + (r.tenant ? ' — ' + esc(r.tenant) : '') + '</div>' +
+          '<div class="sub">Given ' + fmtDate(r.givenDate) + ' · Acknowledgement ' + (r.ackDate ? 'signed ' + fmtDate(r.ackDate) : '<strong>not recorded</strong>') + (r.notes ? ' · ' + esc(r.notes) : '') + '</div></div>' +
+          '<button class="btn small danger" type="button" data-docrec-del="' + r.id + '">Delete</button></div>';
+      });
+      var unitOpts = '<option value="">Choose unit…</option><option value="common">Common area / whole building</option>' +
+        state.units.map(function (un) { var pr = propById(un.propertyId); return '<option value="' + un.id + '">' + esc((pr ? pr.name + ' · ' : '') + 'Unit ' + un.label) + '</option>'; }).join('');
+      h += '<form data-docrec-form="' + d.id + '"><div class="form-grid" style="margin-top:.6rem">' +
+        '<div><label>Unit / scope</label><select name="unitId" required>' + unitOpts + '</select></div>' +
+        '<div><label>Tenant name(s)</label><input name="tenant"></div>' +
+        '<div><label>Date given</label><input name="givenDate" type="date" required></div>' +
+        '<div><label>Acknowledgement signed (date)</label><input name="ackDate" type="date"></div>' +
+        '<div class="span2"><label>Notes</label><input name="notes"></div>' +
+        '</div><div class="form-actions"><button class="btn small primary" type="submit">Record as given</button></div></form>';
+      h += '</div>';
+      return h;
+    }
+
+    function wireDocs(el) {
+      $$('[data-doc-editlink]', el).forEach(function (b) { b.addEventListener('click', function () {
+        ui.editDocId = ui.editDocId === b.getAttribute('data-doc-editlink') ? null : b.getAttribute('data-doc-editlink'); renderDocs();
+      }); });
+      $$('[data-doc-linkform]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var d = state.docs.filter(function (x) { return x.id === form.getAttribute('data-doc-linkform'); })[0];
+        if (!d) return;
+        d.url = form.url.value.trim(); d.urlLabel = form.urlLabel.value.trim();
+        d.extraUrl = form.extraUrl.value.trim(); d.extraLabel = form.extraLabel.value.trim();
+        d.verified = form.verified.value || VERIFIED_DEFAULT;
+        ui.editDocId = null; markDirty(); toast('Link updated for "' + d.name + '".'); renderDocs();
+      }); });
+      $$('[data-docrec-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        state.docRecords.push({ id: uid(), docId: form.getAttribute('data-docrec-form'), unitId: form.unitId.value, tenant: form.tenant.value.trim(), givenDate: form.givenDate.value, ackDate: form.ackDate.value, notes: form.notes.value.trim() });
+        markDirty(); toast('Document delivery recorded.'); renderDocs();
+      }); });
+      $$('[data-docrec-del]', el).forEach(function (b) { b.addEventListener('click', function () {
+        var id = b.getAttribute('data-docrec-del');
+        askConfirm('Delete this record?', 'Remove this given/acknowledged entry from the tracker?', 'Delete record').then(function (ok) {
+          if (!ok) return;
+          state.docRecords = state.docRecords.filter(function (r) { return r.id !== id; });
+          markDirty(); toast('Record deleted.'); renderDocs();
+        });
+      }); });
+    }
+
+    /* ================= rent calculator ================= */
+    function renderCalc() {
+      var el = $('#view-calc');
+      var unitOpts = '<option value="">— Enter figures manually —</option>' + state.units.map(function (un) {
+        var pr = propById(un.propertyId);
+        return '<option value="' + un.id + '"' + (calc.unitId === un.id ? ' selected' : '') + '>' + esc((pr ? pr.name + ' · ' : '') + 'Unit ' + un.label) + '</option>';
+      }).join('');
+      var yearOpts = state.aip.slice().sort(function (a, b) { return a.year - b.year; }).map(function (a) {
+        return '<option value="' + a.year + '"' + (Number(calc.year) === a.year ? ' selected' : '') + '>' + a.year + ' — AIP ' + a.pct + '%</option>';
+      }).join('');
+      el.innerHTML =
+      '<div class="grid c2"><div class="card"><h2>Rent increase calculator</h2>' +
+      '<p class="sub">Enforces §6-234: AIP + 5%-of-Base-Rent new tenancy (voluntary departure only) + banked rent, capped at <strong>10% total</strong>, <strong>once per 12 months</strong>. Anything allowable but above the cap stays banked.</p>' +
+      '<div class="form-grid" style="grid-template-columns:1fr 1fr">' +
+      '<div class="span2"><label for="cUnit">Unit <span class="hint">— prefills rent, base rent, banked balance, last increase</span></label><select id="cUnit">' + unitOpts + '</select></div>' +
+      '<div><label for="cRent">Current rent ($/mo)</label><input id="cRent" type="number" min="0" step="0.01" value="' + esc(calc.rent) + '"></div>' +
+      '<div><label for="cBase">Base Rent ($/mo)</label><input id="cBase" type="number" min="0" step="0.01" value="' + esc(calc.base) + '"></div>' +
+      '<div><label for="cBanked">Banked rent available ($)</label><input id="cBanked" type="number" min="0" step="0.01" value="' + esc(calc.banked) + '"></div>' +
+      '<div><label for="cYear">Increase year</label><select id="cYear">' + yearOpts + '</select></div>' +
+      '<div><label for="cBankedUse">Banked rent to use now ($)</label><input id="cBankedUse" type="number" min="0" step="0.01" value="' + esc(calc.bankedUse) + '"></div>' +
+      '<div><label for="cProposed">Proposed new rent ($/mo) <span class="hint">— optional check</span></label><input id="cProposed" type="number" min="0" step="0.01" value="' + esc(calc.proposed) + '"></div>' +
+      '<div><label for="cLast">Last increase effective date</label><input id="cLast" type="date" value="' + esc(calc.lastIncrease) + '"></div>' +
+      '<div><label for="cEffective">Planned effective date</label><input id="cEffective" type="date" value="' + esc(calc.effective) + '"></div>' +
+      '</div>' +
+      '<label class="check"><input type="checkbox" id="cNewTen"' + (calc.newTenancy ? ' checked' : '') + '><span>New tenancy — claim the 5%-of-Base-Rent increase<small>At most once per 12 months, and only on a genuine change of tenancy.</small></span></label>' +
+      '<label class="check"><input type="checkbox" id="cVoluntary"' + (calc.voluntary ? ' checked' : '') + '><span>Prior tenant left voluntarily<small>No coercion, and no notice to quit or FED (eviction) action was served. If either happened, the 5% is not available.</small></span></label>' +
+      '<label class="check"><input type="checkbox" id="cCompliant"' + (calc.compliant ? ' checked' : '') + '><span>Landlord is in substantial compliance with the ordinance<small>Units registered, notices proper, no outstanding violations. A landlord who is not in substantial compliance may not demand, accept, or retain <em>any</em> increase.</small></span></label>' +
+      '<div id="calcOut" style="margin-top:1rem"></div></div>' +
+
+      '<div><div class="card"><h2>Notice &amp; termination math</h2>' +
+      '<p class="sub">An increase notice must be signed and given <strong>at least 90 days</strong> before the effective date, stating: tenancy start date, effective date, the new amount, the banked rent remaining unused, and the justification. A defective notice is <strong>void</strong>.</p>' +
+      '<div id="noticeOut"></div>' +
+      '<hr class="divider"><h3>Termination reimbursement</h3>' +
+      '<p class="sub">No-cause termination needs 90 days\u2019 notice (7 days for cause). Shorter notice triggers a relocation reimbursement to the tenant.</p>' +
+      '<div class="form-grid" style="grid-template-columns:1fr 1fr">' +
+      '<div><label for="tDays">Days of notice given</label><input id="tDays" type="number" min="0" step="1" value="' + esc(calc.termDays) + '"></div>' +
+      '<div><label for="tRent">Monthly rent ($)</label><input id="tRent" type="number" min="0" step="0.01" value="' + esc(calc.termRent) + '"></div></div>' +
+      '<div id="termOut" style="margin-top:.7rem"></div></div>' +
+
+      '<div class="card"><h2>Before you rely on a bigger increase</h2>' +
+      '<div class="alert amber"><p><span class="t">Flagged — verify with Housing Safety.</span> The Nov 2022 amendment\u2019s §6-233(c) text says that after a <em>voluntary</em> termination a landlord "may establish a new Base Rent at their discretion," which sits oddly next to the 5% new-tenancy limit in §6-234(b)(2) that city summaries still present as the operative rule. This calculator applies the 5% rule. Do not rely on §6-233(c) without confirming with Portland Housing Safety.</p></div>' +
+      '<p class="sub">Need more than the calculator allows? The only route is a <strong>Rent Board fair-return application</strong> — decided solely on the Maintenance of Net Operating Income (MNOI) method. Market-rent and capital-improvement pass-through methods don\u2019t count, and the landlord bears the burden of proof. Tenants may appeal increases to the Rent Board, and tenant unions may file collectively.</p>' +
+      '<div class="form-actions"><a class="btn small" href="' + esc(LINK.statute) + '" target="_blank" rel="noopener">Statute (city-hosted)</a><a class="btn small" href="' + esc(LINK.housingSafety) + '" target="_blank" rel="noopener">Housing Safety &amp; Rent Control</a></div>' +
+      '</div></div></div>';
+      wireCalc(el);
+      computeCalc();
+    }
+
+    function wireCalc(el) {
+      function bind(id, key, isCheck) {
+        var n = $('#' + id, el); if (!n) return;
+        n.addEventListener('input', function () { calc[key] = isCheck ? n.checked : n.value; computeCalc(); });
+        n.addEventListener('change', function () { calc[key] = isCheck ? n.checked : n.value; computeCalc(); });
+      }
+      bind('cRent', 'rent'); bind('cBase', 'base'); bind('cBanked', 'banked'); bind('cYear', 'year');
+      bind('cBankedUse', 'bankedUse'); bind('cProposed', 'proposed'); bind('cLast', 'lastIncrease'); bind('cEffective', 'effective');
+      bind('cNewTen', 'newTenancy', true); bind('cVoluntary', 'voluntary', true); bind('cCompliant', 'compliant', true);
+      bind('tDays', 'termDays'); bind('tRent', 'termRent');
+      var cu = $('#cUnit', el);
+      if (cu) cu.addEventListener('change', function () {
+        calc.unitId = cu.value;
+        var un = unitById(cu.value);
+        if (un) {
+          var r = currentRent(un); if (r != null) calc.rent = r;
+          if (num(un.baseRent) != null) calc.base = un.baseRent;
+          var b = currentBanked(un); if (b != null) calc.banked = b;
+          var ys = yearsForUnit(un.id);
+          for (var i = 0; i < ys.length; i++) { if (ys[i].effectiveDate) { calc.lastIncrease = ys[i].effectiveDate; break; } }
+        }
+        renderCalc();
+      });
+    }
+
+    function computeCalc() {
+      var out = $('#calcOut'); if (!out) return;
+      var rent = num(calc.rent), base = num(calc.base), banked = num(calc.banked) || 0;
+      var bankedUse = num(calc.bankedUse) || 0;
+      var aipPctVal = aipFor(calc.year);
+      var msgs = [];
+      if (rent == null || rent <= 0) { out.innerHTML = '<div class="result-box"><p class="sub" style="margin:0">Enter the current rent to run the calculation.</p></div>'; paintNotice(); paintTerm(); return; }
+      if (aipPctVal == null) msgs.push({ cls: 'amber', t: 'No AIP on file for ' + calc.year + '.', b: 'Add it in the AIP table on the Overview tab before relying on this math.' });
+      var aipAmt = aipPctVal == null ? 0 : rent * aipPctVal / 100;
+      var ntAmt = 0;
+      if (calc.newTenancy) {
+        if (!calc.voluntary) msgs.push({ cls: 'red', t: '5% new-tenancy increase not available.', b: 'It applies only if the prior tenant left voluntarily — no coercion, no notice to quit, no FED served.' });
+        else if (base == null) msgs.push({ cls: 'amber', t: 'Base Rent needed.', b: 'The new-tenancy increase is 5% of Base Rent — enter the unit\u2019s Base Rent.' });
+        else ntAmt = base * 0.05;
+      }
+      if (bankedUse > banked) msgs.push({ cls: 'red', t: 'Banked rent overdrawn.', b: 'You entered ' + money(bankedUse) + ' of banked rent but only ' + money(banked) + ' is available.' });
+      var allowable = aipAmt + ntAmt + Math.min(bankedUse, banked);
+      var cap = rent * 0.10;
+      var takeNow = Math.min(allowable, cap);
+      var excess = Math.max(0, allowable - cap);
+      var maxRent = rent + takeNow;
+      if (excess > 0) msgs.push({ cls: 'amber', t: '10% cap reached.', b: money(excess) + ' of the allowable increase cannot be taken this year — it stays in the banked-rent balance.' });
+      if (!calc.compliant) msgs.push({ cls: 'red', t: 'No increase may be taken.', b: 'A landlord who is not in substantial compliance with the ordinance may not demand, accept, or retain any rent increase.' });
+      if (calc.lastIncrease && calc.effective) {
+        var m = monthsBetween(calc.lastIncrease, calc.effective);
+        if (m < 12) msgs.push({ cls: 'red', t: 'Too soon — 12-month rule.', b: 'Only one increase per 12 months. Last increase was effective ' + fmtDate(calc.lastIncrease) + '; the next cannot take effect before ' + fmtDate(addDays(calc.lastIncrease, 365)) + ' (approx. — same calendar date next year).' });
+      }
+      var proposed = num(calc.proposed);
+      var propMsg = '';
+      if (proposed != null) {
+        var inc = proposed - rent;
+        if (!calc.compliant && inc > 0) propMsg = '<div class="alert red"><p><span class="t">Proposed rent not lawful</span> while the landlord is not in substantial compliance.</p></div>';
+        else if (inc > takeNow + 0.005) propMsg = '<div class="alert red"><p><span class="t">Proposed rent is too high.</span> It is ' + money(inc) + ' over current rent, but at most ' + money(takeNow) + ' may be taken now. Max lawful rent: <strong>' + money(maxRent) + '/mo</strong>.</p></div>';
+        else if (inc < 0) propMsg = '<div class="alert blue"><p>Proposed rent is a decrease of ' + money(-inc) + ' — always permitted.</p></div>';
+        else propMsg = '<div class="alert green"><p><span class="t">Proposed rent is within the limit</span> — ' + money(inc) + ' increase vs. ' + money(takeNow) + ' allowed now.</p></div>';
+      }
+      out.innerHTML =
+        msgs.map(function (m) { return '<div class="alert ' + m.cls + '"><p><span class="t">' + esc(m.t) + '</span> ' + esc(m.b) + '</p></div>'; }).join('') +
+        '<div class="result-box"><div class="sub">Maximum lawful rent after this increase</div><div class="big num">' + money(calc.compliant ? maxRent : rent) + '<span style="font-size:1rem;font-weight:600">/mo</span></div>' +
+        '<div class="calc-line"><span>AIP ' + (aipPctVal == null ? '—' : aipPctVal + '%') + ' of current rent (' + calc.year + ')</span><span class="amt">' + money(aipAmt) + '</span></div>' +
+        '<div class="calc-line"><span>New tenancy — 5% of Base Rent</span><span class="amt">' + money(ntAmt) + '</span></div>' +
+        '<div class="calc-line"><span>Banked rent applied</span><span class="amt">' + money(Math.min(bankedUse, banked)) + '</span></div>' +
+        '<div class="calc-line"><span>Total allowable increase</span><span class="amt">' + money(allowable) + '</span></div>' +
+        '<div class="calc-line"><span>10% cap (of current rent)</span><span class="amt">' + money(cap) + '</span></div>' +
+        '<div class="calc-line"><span><strong>May take now</strong></span><span class="amt"><strong>' + money(calc.compliant ? takeNow : 0) + '</strong></span></div>' +
+        '<div class="calc-line"><span>Stays banked after this increase</span><span class="amt">' + money(banked - Math.min(bankedUse, banked) + excess) + '</span></div>' +
+        '</div>' + propMsg;
+      paintNotice(); paintTerm();
+    }
+    function paintNotice() {
+      var n = $('#noticeOut'); if (!n) return;
+      if (!calc.effective) { n.innerHTML = '<p class="sub">Enter a planned effective date in the calculator to get the notice deadline.</p>'; return; }
+      var latest = addDays(calc.effective, -90);
+      var d = daysUntil(latest);
+      var cls = d < 0 ? 'red' : (d <= 14 ? 'amber' : 'green');
+      var when = d < 0 ? 'That deadline has passed — this effective date can no longer be noticed in time; push the effective date out.' : ('Serve it by ' + fmtDate(latest) + ' (' + dueLabel(latest) + ').');
+      n.innerHTML = '<div class="alert ' + cls + '"><p><span class="t">Latest lawful notice date: ' + fmtDate(latest) + '</span><br>' + when + '</p></div>' +
+        '<p class="sub" style="margin-bottom:.2rem">The signed notice must state all five:</p>' +
+        ['Tenancy start date', 'Effective date of the increase', 'The new rent amount', 'Banked rent remaining unused after this increase', 'Justification for the increase'].map(function (x) { return '<div class="check" style="padding:.15rem 0"><span aria-hidden="true">☐</span><span>' + x + '</span></div>'; }).join('');
+    }
+    function paintTerm() {
+      var t = $('#termOut'); if (!t) return;
+      var days = num(calc.termDays), rent = num(calc.termRent);
+      if (days == null) { t.innerHTML = '<p class="sub">Enter the notice period to see the reimbursement owed.</p>'; return; }
+      var months = 0, note;
+      if (days >= 90) note = 'Full 90 days\u2019 notice — no reimbursement owed.';
+      else if (days >= 60) { months = 1; note = '60–89 days\u2019 notice — reimbursement of <strong>one month\u2019s rent</strong>.'; }
+      else if (days >= 30) { months = 2; note = '30–59 days\u2019 notice — reimbursement of <strong>two months\u2019 rent</strong>.'; }
+      else note = 'Under 30 days is below every statutory tier for a no-cause termination — expect the termination to be challenged. (7 days is only for cause.)';
+      t.innerHTML = '<div class="result-box"><p style="margin:.1rem 0">' + note + '</p>' +
+        (months && rent != null ? '<div class="big num">' + money(months * rent) + '</div><div class="sub">' + months + ' × ' + money(rent) + '</div>' : '') + '</div>';
+    }
+
+    /* ================= compliance ================= */
+    ui.editDocId = null;
+    function renderCompliance() {
+      ensureStateShape();
+      var el = $('#view-compliance');
+      var cy = new Date().getFullYear();
+      var h = '<div class="grid c2"><div class="card"><h2>Tasks &amp; deadlines</h2><p class="sub">Checking a task off is kept in your JSON file like everything else.</p>';
+      var tasksSorted = state.tasks.slice().sort(function (a, b) { return (a.due || '9999') < (b.due || '9999') ? -1 : 1; });
+      if (!tasksSorted.length) h += '<div class="empty"><p>No tasks yet.</p></div>';
+      tasksSorted.forEach(function (t) {
+        var d = daysUntil(t.due);
+        var pill = t.done ? '<span class="pill green">Done</span>' : (d != null && d < 0 ? '<span class="pill red">' + dueLabel(t.due) + '</span>' : (d != null && d <= 45 ? '<span class="pill amber">' + dueLabel(t.due) + '</span>' : '<span class="pill">' + dueLabel(t.due) + '</span>'));
+        h += '<div class="task"><input type="checkbox" data-task-toggle="' + t.id + '"' + (t.done ? ' checked' : '') + ' aria-label="Mark task done"><div class="grow">' +
+          '<div class="' + (t.done ? 'done-t' : '') + '" style="font-weight:600">' + esc(t.title) + '</div>' +
+          '<div class="sub">' + esc(t.propertyName || '') + (t.propertyName ? ' · ' : '') + 'Due ' + fmtDate(t.due) + ' ' + pill + (t.notes ? '<br>' + esc(t.notes) : '') + '</div></div>' +
+          '<button class="btn small danger" type="button" data-task-del="' + t.id + '">Delete</button></div>';
+      });
+      var propOpts = state.properties.map(function (p) { return '<option>' + esc(p.name) + '</option>'; }).join('');
+      h += '<form id="taskAddForm"><div class="form-grid" style="grid-template-columns:1fr 1fr;margin-top:.8rem">' +
+        '<div class="span2"><label>Task</label><input name="title" required></div>' +
+        '<div><label>Due date</label><input name="due" type="date" required></div>' +
+        '<div><label>Property</label><select name="propertyName"><option value="">—</option>' + propOpts + '</select></div>' +
+        '<div class="span2"><label>Notes</label><input name="notes"></div></div>' +
+        '<div class="form-actions"><button class="btn primary small" type="submit">Add task</button></div></form></div>';
+
+      /* registration readiness */
+      h += '<div class="card"><h2>' + cy + ' registration readiness</h2>' +
+        '<p class="sub">Every unit must be registered with the city every year — <strong>$55/unit</strong>, due <strong>Dec 31</strong>. The registration record must include each item below (§6-151(c)); this checks your latest year record per unit.</p>';
+      if (!state.units.length) h += '<div class="empty"><p>No units yet — add units under "Units &amp; year history".</p></div>';
+      state.units.forEach(function (u) {
+        var p = propById(u.propertyId);
+        var ly = latestYear(u.id);
+        var cur = ly && ly.year === cy ? ly : null;
+        var checks = [
+          ['Current rent recorded', !!(cur && num(cur.rent) != null)],
+          ['Increase vs. prior year + justification', !!(cur && (num(cur.incAip) != null || num(cur.incNewTenancy) != null || num(cur.incBanked) != null || cur.notes))],
+          ['Banked rent reported', !!(cur && bankedEnd(cur) != null)],
+          ['Deposit recorded', !!(cur && num(cur.deposit) != null)],
+          ['Beds / baths / kitchen on unit', (u.beds !== '' && u.beds != null) && (u.baths !== '' && u.baths != null) && !!u.kitchen],
+          ['Registration filed', !!(cur && cur.regFiled)]
+        ];
+        var doneCount = checks.filter(function (c) { return c[1]; }).length;
+        h += '<div style="padding:.6rem 0;border-bottom:1px solid var(--line)"><div class="rowline"><strong>' + esc((p ? p.name + ' · ' : '') + 'Unit ' + u.label) + '</strong>' +
+          '<span class="pill ' + (doneCount === checks.length ? 'green' : 'amber') + '">' + doneCount + ' of ' + checks.length + ' ready</span></div>' +
+          checks.map(function (c) { return '<div class="check" style="padding:.12rem 0"><span aria-hidden="true">' + (c[1] ? '☑' : '☐') + '</span><span>' + c[0] + '</span></div>'; }).join('') + '</div>';
+      });
+      h += '<div class="form-actions"><a class="btn small" href="' + esc(LINK.registrationPage) + '" target="_blank" rel="noopener">City long-term rental registration page</a></div></div></div>';
+
+      h += '<div class="grid c3">' +
+        '<div class="card"><h3>Annual registration</h3><p class="sub">Every unit, every year. $55 per unit per year, due December 31. Records must show current rent, the increase over the prior year and its justification, banked rent, deposits, and beds/baths/kitchen (§6-151(c)).</p></div>' +
+        '<div class="card"><h3>Rights document</h3><p class="sub">Give the Rental Housing Rights document at the start of tenancy and on any update; keep the signed acknowledgement 3 years; post a copy in a common area (§6-238). See Documents &amp; sources for the packet tracker.</p></div>' +
+        '<div class="card"><h3>Money limits</h3><p class="sub">Security deposit: at most one month\u2019s rent. Application fees: none — prohibited. A landlord not in substantial compliance may not demand, accept, or retain any increase.</p></div>' +
+      '</div>';
+      el.innerHTML = h;
+
+      $$('[data-task-toggle]', el).forEach(function (cb) { cb.addEventListener('change', function () {
+        var t = state.tasks.filter(function (x) { return x.id === cb.getAttribute('data-task-toggle'); })[0];
+        if (t) { t.done = cb.checked; markDirty(); renderCompliance(); }
+      }); });
+      $$('[data-task-del]', el).forEach(function (b) { b.addEventListener('click', function () {
+        state.tasks = state.tasks.filter(function (x) { return x.id !== b.getAttribute('data-task-del'); });
+        markDirty(); toast('Task deleted.'); renderCompliance();
+      }); });
+      var tf = $('#taskAddForm', el);
+      if (tf) tf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        state.tasks.push({ id: uid(), title: tf.title.value.trim(), due: tf.due.value, propertyName: tf.propertyName.value, done: false, notes: tf.notes.value.trim() });
+        markDirty(); toast('Task added.'); renderCompliance();
+      });
+    }
+
+    /* ================= statute rules ================= */
+    function renderRules() {
+      var el = $('#view-rules');
+      var R = [
+        ['Coverage & exemptions', '§6-231', '<p>The ordinance covers <strong>all Portland rental units, including short-term rentals</strong>. Exempt: housing-authority units; units in a hospital, convent, church, or extended-care facility; dormitories; <strong>owner-occupied buildings of 2–4 units</strong>; units with publicly controlled or subsidized rent; and accessory dwelling units (ADUs).</p>'],
+        ['Base Rent', '§6-233', '<p><strong>Base Rent is the rent charged on June 1, 2020</strong>, and the landlord must be able to prove it at registration. For a unit first rented after that date, Base Rent is the first tenant\u2019s rent. A unit removed from the rental market and later returned goes back on at its <strong>Banked Rent</strong>; the base resets only after the unit has been out of the market for <strong>60 or more months</strong>.</p><p>Major renovation or reconfiguration: charge no more than Banked Rent, or apply to the Rent Board for a new Base Rent — if granted, the banked rent is forfeited. On consolidation, the new unit\u2019s ceiling is the larger unit\u2019s Banked Rent plus the percentage increase in square footage.</p>'],
+        ['Flagged: new Base Rent after voluntary termination', '§6-233(c) — verify', '<p>The Nov 2022 amendment\u2019s §6-233(c) text says that after a <em>voluntary</em> termination a landlord "may establish a new Base Rent at their discretion." That reads against the 5% new-tenancy limit in §6-234(b)(2), which city summaries still present as the operative rule.</p><p><strong>This app applies the 5% rule.</strong> Verify §6-233(c) with Portland Housing Safety before relying on it for any unit.</p>'],
+        ['Allowable increases & the 10% cap', '§6-234', '<p>Rent may be raised <strong>once per 12 months</strong>, and the total of all components may never exceed <strong>10%</strong> in that period. Any allowable amount above the cap is not lost — it must be <strong>banked</strong>. The components are: the AIP, the new-tenancy 5% (when available), and previously banked rent. Extra increases are available only through a Rent Board fair-return application.</p><p>A landlord who is not in substantial compliance with the ordinance may not demand, accept, or retain <em>any</em> increase.</p>'],
+        ['Allowable Increase Percentage (AIP)', '§6-234(b)(1)', '<p>The AIP is <strong>70% of the change in the Greater Boston CPI-U</strong> (the Nov 2022 amendment cut it from 100% of CPI and eliminated the old tax-rate adjustment). The city publishes it each <strong>September 1</strong> for the following year. History: 2022 — 4.3% · 2023 — 7.0% · 2024 — 2.0% · 2025 — 2.5% · 2026 — 2.2% · 2027 — 2.6%. The editable table lives on the Overview tab.</p>'],
+        ['New tenancy increase', '§6-234(b)(2)', '<p>On a change of tenancy the rent may rise by an additional <strong>5% of Base Rent</strong> — only if the prior tenant left <strong>voluntarily</strong>: no coercion, and no notice to quit or FED (eviction) action served. At most once per 12 months, and still inside the 10% cap.</p>'],
+        ['Banked rent', '§§6-234 / 6-235', '<p>Allowable increases you don\u2019t take are <strong>banked in dollars</strong>. Banked rent <strong>does not expire</strong>, carries across years, and must be <strong>reported at each annual registration</strong>. The year-by-year history in this app tracks beginning balance, earned, used, and ending balance per unit so the figure is auditable back to the 2020 base.</p>'],
+        ['Rent Board fair return', '§6-234', '<p>An increase beyond the formula requires a Rent Board application, decided <strong>only</strong> under the Maintenance of Net Operating Income (MNOI) method — market-rent and capital-improvement methods are not permitted. The landlord bears the burden of proof. Tenants may appeal an increase to the Rent Board, and tenant unions may file collectively.</p>'],
+        ['Increase notices', '§6-236', '<p>Written, signed, and given <strong>at least 90 days</strong> before the effective date. The notice must state: the tenancy start date, the effective date, the new amount, the banked rent remaining unused, and the justification for the increase. <strong>A defective notice is void.</strong> Use the calculator\u2019s notice panel to get the deadline and checklist.</p>'],
+        ['Termination & reimbursements', '§6-237', '<p>No-cause termination requires <strong>90 days\u2019 notice</strong>; termination for cause, <strong>7 days</strong>. Short notice triggers a relocation reimbursement: <strong>60–89 days = one month\u2019s rent; 30–59 days = two months\u2019 rent</strong>.</p>'],
+        ['Deposits & fees', '2022 amendment', '<p><strong>No application fees</strong> may be charged. The security deposit is capped at <strong>one month\u2019s rent</strong>. (Both rules came in with the Nov 2022 amendment.)</p>'],
+        ['Tenant protections', '§§6-238–6-263', '<ul><li><strong>No source-of-income discrimination</strong> — vouchers and assistance count as income.</li><li><strong>No waiver</strong> — a tenant cannot sign away ordinance rights; lease terms that try are unenforceable.</li><li><strong>No retaliation</strong> — adverse action within 6 months of a tenant complaint is presumed retaliatory.</li><li><strong>Tenant unions</strong> may organize and file collectively, including Rent Board appeals.</li></ul>'],
+        ['Rights document', '§6-238', '<p>Give the tenant the city\u2019s Rental Housing Rights document <strong>at the start of tenancy and whenever it is updated</strong>. Keep the signed landlord/tenant acknowledgement for <strong>3 years</strong>, and post a copy in a common area. Use the May 2024 version — see Documents &amp; sources.</p>'],
+        ['Annual registration', '§6-151(c)', '<p>Every unit must be registered with the city <strong>every year</strong> — <strong>$55 per unit per year, due December 31</strong>. The registration record must include: current rent; the increase over the prior year and its justification; banked rent; deposits; and beds, baths, and kitchen for the unit.</p>']
+      ];
+      el.innerHTML = '<div class="card"><h2>Portland rent control — the rules as built into this app</h2>' +
+        '<p class="sub">City of Portland Code of Ordinances, Chapter 6, Articles XII–XIII (§§6-230–6-263), as amended by the November 2022 referendum (Question C). Every validation in the calculator, year history, and compliance checks comes from these sections.</p>' +
+        '<div class="form-actions"><a class="btn primary" href="' + esc(LINK.statute) + '" target="_blank" rel="noopener">Read the statute — Nov 2022 amendment (city-hosted)</a>' +
+        '<a class="btn" href="' + esc(LINK.housingSafety) + '" target="_blank" rel="noopener">Housing Safety &amp; Rent Control</a>' +
+        '<a class="btn" href="' + esc(LINK.rentControlPage) + '" target="_blank" rel="noopener">Rent Control &amp; Rental Housing Rights</a>' +
+        '<a class="btn" href="' + esc(LINK.rightsDoc) + '" target="_blank" rel="noopener">Rental Housing Rights document (May 2024)</a></div></div>' +
+        R.map(function (r) {
+          return '<details class="rule"><summary><span class="cite">' + esc(r[1]) + '</span><span>' + esc(r[0]) + '</span></summary><div class="body">' + r[2] + '</div></details>';
+        }).join('');
+    }
+
+    /* ================= data & JSON ================= */
+    function renderData() {
+      ensureStateShape();
+      var el = $('#view-data');
+      var counts = state.properties.length + ' properties · ' + state.units.length + ' units · ' + state.years.length + ' year records · ' + state.docRecords.length + ' document records · ' + state.tasks.length + ' tasks';
+      el.innerHTML =
+      '<div class="grid c2"><div class="card"><h2>Your rentals file</h2>' +
+      '<p class="sub">Everything in this app — properties, units, per-year rent and banked history, registrations, document links and delivery records, tasks, and the AIP table — is one JSON document, SetBook-style. <strong>Save JSON</strong> downloads it; <strong>Load JSON</strong> validates a file before anything is replaced, and your current data stays put if the file is invalid. Keep the file with your other property records and save after a working session.</p>' +
+      '<div class="kv"><div><div class="k">Current file</div><div class="val">' + esc(ui.fileName || 'Untitled rentals file') + '</div></div>' +
+      '<div><div class="k">Status</div><div class="val">' + (ui.dirty ? 'Unsaved changes' : 'Saved') + '</div></div>' +
+      '<div><div class="k">Contents</div><div class="val">' + counts + '</div></div></div>' +
+      '<div class="form-actions"><button class="btn primary" type="button" id="dSave">Save JSON</button>' +
+      '<button class="btn" type="button" id="dLoad">Load JSON</button>' +
+      '<button class="btn danger" type="button" id="dNew">New empty file</button></div>' +
+      (ui.snapshot ? '<div class="alert blue" style="margin-top:.9rem"><p><span class="t">Snapshot available.</span> Before the last Load' + (ui.snapshotName ? ' of "' + esc(ui.snapshotName) + '"' : '') + ', a copy of your previous data was kept in this tab.</p><div class="form-actions"><button class="btn small" type="button" id="dRestore">Restore pre-load snapshot</button></div></div>' : '') +
+      '<hr class="divider"><form id="landlordForm"><div><label>Landlord / owner name <span class="hint">— stored in the file, handy for notices</span></label><input name="landlord" value="' + esc(state.landlord || '') + '"></div>' +
+      '<div class="form-actions"><button class="btn small" type="submit">Save name</button></div></form>' +
+      '<hr class="divider"><h3>Deploying this app</h3>' +
+      '<p class="sub">The app is a single self-contained HTML file with no server or account — the same shape as SetBook — so it can be hosted as-is on GitHub Pages (repo <span class="num">Max-Levi/PortlandRentals</span>) and your JSON file stays on your own machine.</p>' +
+      '</div>' +
+      '<div class="card"><h2>File preview</h2><p class="sub">Exactly what Save JSON downloads.</p>' +
+      '<pre class="num" style="white-space:pre-wrap;word-break:break-word;max-height:34rem;overflow:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:.8rem;font-size:.78rem">' + esc(JSON.stringify(state, null, 2)) + '</pre></div></div>';
+
+      $('#dSave', el).addEventListener('click', saveJSON);
+      $('#dLoad', el).addEventListener('click', function () { $('#fileInput').click(); });
+      $('#dNew', el).addEventListener('click', newFile);
+      var rs = $('#dRestore', el);
+      if (rs) rs.addEventListener('click', function () {
+        askConfirm('Restore snapshot?', 'Replace the current data with the snapshot taken before the last Load? The current data becomes the snapshot, so you can swap back.', 'Restore snapshot').then(function (ok) {
+          if (!ok) return;
+          var cur = clone(state); state = ui.snapshot; ui.snapshot = cur;
+          ensureStateShape(); ui.unitId = null; markDirty(); toast('Snapshot restored.'); render();
+        });
+      });
+      $('#landlordForm', el).addEventListener('submit', function (e) {
+        e.preventDefault(); state.landlord = e.target.landlord.value.trim(); markDirty(); toast('Saved.'); renderData();
+      });
+    }
+
+    /* ================= JSON save / load ================= */
+    function saveJSON() {
+      ensureStateShape();
+      var payload = clone(state);
+      payload.format = FILE_FORMAT; payload.version = FILE_VERSION;
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      var name = 'portland-rentals-' + todayISO() + '.json';
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+      ui.fileName = name; ui.dirty = false; paintFileChip();
+      toast('Saved ' + name);
+      if (ui.tab === 'data') renderData();
+    }
+    function validateLoaded(obj) {
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return 'That file is not a JSON object.';
+      if (obj.format && obj.format !== FILE_FORMAT) return 'That file belongs to a different app (format: ' + obj.format + ').';
+      if (!obj.format && !(Array.isArray(obj.properties) && Array.isArray(obj.units))) return 'That file does not look like a rentals file — no properties/units found.';
+      if (obj.version && Number(obj.version) > FILE_VERSION) return 'That file was written by a newer version of this app (v' + obj.version + ').';
+      return null;
+    }
+    $('#fileInput').addEventListener('change', function (e) {
+      var file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var obj;
+        try { obj = JSON.parse(String(reader.result)); }
+        catch (err) { toast('Could not load: that file is not valid JSON. Your current data is unchanged.'); return; }
+        var problem = validateLoaded(obj);
+        if (problem) { toast('Could not load: ' + problem + ' Your current data is unchanged.'); return; }
+        ui.snapshot = clone(state); ui.snapshotName = ui.fileName || 'previous data';
+        state = obj; state.format = FILE_FORMAT; if (!state.version) state.version = FILE_VERSION;
+        ensureStateShape();
+        ui.fileName = file.name; ui.dirty = false;
+        ui.unitId = null; ui.editYearId = null; ui.yearFormOpen = false; ui.editDocId = null;
+        toast('Loaded ' + file.name + ' — previous data kept as a snapshot under Data & JSON.');
+        render();
+      };
+      reader.onerror = function () { toast('Could not read that file. Your current data is unchanged.'); };
+      reader.readAsText(file);
+    });
+    function newFile() {
+      askConfirm('Start a new, empty file?', 'Your current data will be kept as a restorable snapshot in this tab, but save a JSON copy first if you need it outside the app.', 'Start new file').then(function (ok) {
+        if (!ok) return;
+        ui.snapshot = clone(state); ui.snapshotName = ui.fileName || 'previous data';
+        state = { format: FILE_FORMAT, version: FILE_VERSION, landlord: '', properties: [], units: [], years: [], tasks: [], aip: seedState().aip, docs: defaultDocs(), docRecords: [] };
+        ui.fileName = null; ui.unitId = null; ui.editYearId = null; ui.yearFormOpen = false;
+        markDirty(); toast('New empty file started.'); render();
+      });
+    }
+    $('#saveBtnTop').addEventListener('click', saveJSON);
+    $('#loadBtnTop').addEventListener('click', function () { $('#fileInput').click(); });
+    window.addEventListener('beforeunload', function (e) { if (ui.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+    /* ================= init ================= */
+    ensureStateShape();
+    render();
+    </script>
+  </body>
+</html>
