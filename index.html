@@ -326,7 +326,7 @@
       </div>
       <nav class="tabs" role="tablist" aria-label="Sections">
         <button class="tab" role="tab" data-tab="overview" aria-selected="true" type="button">Rent Roll</button>
-        <button class="tab" role="tab" data-tab="units" aria-selected="false" type="button">Properties</button>
+        <button class="tab" role="tab" data-tab="units" aria-selected="false" type="button">Properties &amp; Leases</button>
         <button class="tab" role="tab" data-tab="calc" aria-selected="false" type="button">Rent calculator</button>
         <button class="tab" role="tab" data-tab="compliance" aria-selected="false" type="button">Close &amp; Journal</button>
         <button class="tab" role="tab" data-tab="docs" aria-selected="false" type="button">Documents register</button>
@@ -712,7 +712,7 @@
       var h = '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Rent Roll</h2><p class="sub" style="margin:.2rem 0 0">One row per unit, as of the date shown — tenant and rent come from the lease covering that date. Select a row to open the unit page.</p></div>' +
         '<label style="margin:0">As of <input type="date" id="rrDate" value="' + esc(d) + '" style="width:auto"></label>' +
         '<button class="btn small" type="button" id="rrToday">Today</button></div>';
-      if (!rows.length) h += '<div class="empty" style="margin-top:.8rem"><p>No units yet. Add properties and units under the Properties tab.</p></div>';
+      if (!rows.length) h += '<div class="empty" style="margin-top:.8rem"><p>No units yet. Add properties and units under the Properties &amp; Leases tab.</p></div>';
       else {
         h += '<div class="tablewrap sticky" style="margin-top:.7rem"><table class="ledger zebra"><thead><tr>' +
           thSort('rr-sort', 'unit', 'Unit', ui.sortRR, false) +
@@ -780,7 +780,7 @@
         '<span class="pill green">' + doneCount + ' completed</span><span style="flex:1"></span>' +
         '<label style="margin:0">Status <select id="regStatusFilter" style="width:auto"><option value="all"' + (fs === 'all' ? ' selected' : '') + '>All</option><option value="outstanding"' + (fs === 'outstanding' ? ' selected' : '') + '>Outstanding</option><option value="done"' + (fs === 'done' ? ' selected' : '') + '>Completed</option></select></label>' +
         '<label style="margin:0">Aging <select id="regAgingFilter" style="width:auto"><option value="all"' + (fa === 'all' ? ' selected' : '') + '>All</option><option value="current"' + (fa === 'current' ? ' selected' : '') + '>Current (≤30 days)</option><option value="over30"' + (fa === 'over30' ? ' selected' : '') + '>30+ days</option></select></label></div>';
-      if (!rows.length) h += '<div class="empty" style="margin-top:.8rem"><p>No leases on file yet, so the register is empty. Add leases under Properties and every required signing document will appear here.</p></div>';
+      if (!rows.length) h += '<div class="empty" style="margin-top:.8rem"><p>No leases on file yet, so the register is empty. Add leases under Properties &amp; Leases and every required signing document will appear here.</p></div>';
       else if (!shown.length) h += '<div class="empty" style="margin-top:.8rem"><p>Nothing matches the current filters.</p></div>';
       else {
         h += '<div class="tablewrap sticky" style="margin-top:.7rem"><table class="ledger zebra"><thead><tr>' +
@@ -2324,7 +2324,7 @@
       /* registration readiness */
       h += '<div class="card"><h2>' + cy + ' registration readiness</h2>' +
         '<p class="sub">Every unit must be registered with the city every year — <strong>$55/unit</strong>, due <strong>Dec 31</strong>. The registration record must include each item below (§6-151(c)); this derives each one from the lease covering ' + cy + ' and the unit\u2019s derived annual view — there is no separate year record to fill in.</p>';
-      if (!state.units.length) h += '<div class="empty"><p>No units yet — add units under Properties.</p></div>';
+      if (!state.units.length) h += '<div class="empty"><p>No units yet — add units under Properties &amp; Leases.</p></div>';
       state.units.forEach(function (u) {
         var p = propById(u.propertyId);
         var cur = leaseOverlappingYear(u.id, cy);
