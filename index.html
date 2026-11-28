@@ -459,6 +459,12 @@
     }
     function leasesDesc(unitId) { return leasesForUnit(unitId).slice().reverse(); }
     function leaseById(id) { return (state.leases || []).filter(function (l) { return l.id === id; })[0] || null; }
+    /* A lease has NO year field of its own — a lease can start in one
+       calendar year and end in another, so a stored year could contradict
+       the dates. Wherever a year is needed for a lease (annual grouping,
+       which AIP applies, the signing-year label on its document
+       checklist), it is inferred here from the lease start date. */
+    function leaseYear(l) { return l && l.startDate ? Number(l.startDate.slice(0, 4)) : null; }
     function leaseCovers(l, iso) { return !!l.startDate && l.startDate <= iso && (!l.endDate || l.endDate >= iso); }
     function leaseOnDate(unitId, iso) {
       var hits = leasesForUnit(unitId).filter(function (l) { return leaseCovers(l, iso); });
@@ -518,7 +524,18 @@
       return Object.keys(set).map(Number).sort(function (a, b) { return b - a; });
     }
     function leaseOverlappingYear(unitId, year) {
-      return leasesForUnit(unitId).filter(function (l) { return leaseCovers(l, year + '-06-30') || leaseCovers(l, year + '-01-01') || leaseCovers(l, year + '-12-31') || (l.startDate && l.startDate.slice(0, 4) === String(year)); })[0] || null;
+      /* The lease representing a calendar year in derived views: the one
+         in effect on Dec 31 of that year; if none reaches year-end, the
+         latest-starting lease that overlaps the year at all. Years here
+         always come from lease dates — a lease is filed under the year
+         of its start date for turnover, and spans the years it covers. */
+      var ls = leasesForUnit(unitId);
+      var eoy = leaseOnDate(unitId, year + '-12-31');
+      if (eoy) return eoy;
+      var hits = ls.filter(function (l) {
+        return l.startDate && l.startDate <= year + '-12-31' && (!l.endDate || l.endDate >= year + '-01-01');
+      });
+      return hits.length ? hits[hits.length - 1] : null;
     }
 
     /* ================= toast & confirm ================= */
@@ -880,10 +897,10 @@
       var actionable = info.list.filter(function (r) { return r.status === 'required' || r.status === 'conditional'; });
       var notReq = info.list.filter(function (r) { return r.status === 'not-required'; });
       var doneCount = actionable.filter(function (r) { return checkStateFor(l, r.docId).done; }).length;
-      var h = '<div style="margin-top:.85rem;border-top:1px solid var(--line);padding-top:.75rem"><div class="rowline"><h3 style="font-size:.98rem;margin:0">Documents for this lease signing</h3>' +
+      var h = '<div style="margin-top:.85rem;border-top:1px solid var(--line);padding-top:.75rem"><div class="rowline"><h3 style="font-size:.98rem;margin:0">Documents for this lease signing' + (leaseYear(l) ? ' · ' + leaseYear(l) : '') + '</h3>' +
         '<span class="pill blue">' + esc(t.label) + '</span>' +
         (actionable.length ? '<span class="pill ' + (doneCount === actionable.length ? 'green' : 'amber') + '">' + doneCount + ' of ' + actionable.length + ' done</span>' : '<span class="pill green">No packet required</span>') + '</div>' +
-        '<p class="sub" style="margin:.35rem 0 .6rem">' + esc(t.reason) + ' Turnover is inferred by comparing this lease\u2019s tenant and dates with the previous lease for this unit; lead documents depend on whether the property is pre-1978.</p>';
+        '<p class="sub" style="margin:.35rem 0 .6rem">' + esc(t.reason) + ' Turnover is inferred by comparing this lease\u2019s tenant and dates with the previous lease for this unit' + (leaseYear(l) ? '; the year shown is the year of the lease start date — a lease has no year field of its own' : '') + '; lead documents depend on whether the property is pre-1978.</p>';
       actionable.forEach(function (r) {
         var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0] || { name: r.docId, url: '', urlLabel: '' };
         var cs = checkStateFor(l, r.docId);
@@ -913,6 +930,7 @@
       if (num(l.incBanked)) incParts.push('banked used ' + money(num(l.incBanked)));
       var overlap = leasesForUnit(unit.id).some(function (o) { return o.id !== l.id && o.startDate && l.startDate && o.startDate <= (l.endDate || '9999-12-31') && l.startDate <= (o.endDate || '9999-12-31'); });
       return '<div class="yearcard"><div class="yh"><span class="yr" style="font-size:1.05rem">' + fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + '</span>' +
+        (leaseYear(l) ? '<span class="pill" title="Inferred from the lease start date — a lease has no year of its own">' + leaseYear(l) + ' lease</span>' : '') +
         (l.tenant ? '<span style="font-weight:600">' + esc(l.tenant) + '</span>' : '<span class="muted">Tenant not recorded</span>') +
         '<span class="pill blue">' + esc(t.label) + '</span>' +
         (coversToday ? '<span class="pill green">Current lease</span>' : '') +
@@ -950,7 +968,7 @@
       }
       return '<form data-lease-form="' + u.id + '" data-lease-id="' + (isNew ? '' : l.id) + '" style="margin-top:.9rem;border-top:1px solid var(--line);padding-top:.9rem">' +
         '<h3>' + (isNew ? 'Add a lease' : 'Edit lease') + '</h3>' +
-        '<p class="sub">Turnover, renewal, and vacancy are inferred from the tenant name and dates compared with the neighbouring leases — there is nothing to set by hand. Leave the end date blank while the tenancy is ongoing.</p><div class="form-grid">' +
+        '<p class="sub">Turnover, renewal, and vacancy are inferred from the tenant name and dates compared with the neighbouring leases — there is nothing to set by hand. There is no year field either: anywhere a year is needed for this lease (the annual view, the AIP that applies, the year on its document checklist) it is taken from the lease start date. Leave the end date blank while the tenancy is ongoing.</p><div class="form-grid">' +
         f('Tenant name(s)', 'tenant', 'text', l.tenant) +
         f('Lease start date', 'startDate', 'date', l.startDate) +
         f('Lease end date', 'endDate', 'date', l.endDate, '— blank = ongoing') +
@@ -1204,6 +1222,10 @@
         if (l.startDate == null) l.startDate = '';
         if (l.endDate == null) l.endDate = '';
         if (l.tenant == null) l.tenant = '';
+        /* Leases never store a year — it is always inferred from the
+           start date (see leaseYear). Drop one if an older file has it,
+           so it can never disagree with the dates. */
+        if ('year' in l) delete l.year;
       });
       state.docRecords.forEach(function (r) { if (r.myDocUrl == null) r.myDocUrl = ''; });
     }
@@ -1384,7 +1406,7 @@
       '<div><label for="cRent">Current rent ($/mo)</label><input id="cRent" type="number" min="0" step="0.01" value="' + esc(calc.rent) + '"></div>' +
       '<div><label for="cBase">Base Rent ($/mo)</label><input id="cBase" type="number" min="0" step="0.01" value="' + esc(calc.base) + '"></div>' +
       '<div><label for="cBanked">Banked rent available ($)</label><input id="cBanked" type="number" min="0" step="0.01" value="' + esc(calc.banked) + '"></div>' +
-      '<div><label for="cYear">Increase year</label><select id="cYear">' + yearOpts + '</select></div>' +
+      '<div><label for="cYear">Increase year <span class="hint">— picks the AIP; prefilled from the lease\u2019s start year when you choose a unit above</span></label><select id="cYear">' + yearOpts + '</select></div>' +
       '<div><label for="cBankedUse">Banked rent to use now ($)</label><input id="cBankedUse" type="number" min="0" step="0.01" value="' + esc(calc.bankedUse) + '"></div>' +
       '<div><label for="cProposed">Proposed new rent ($/mo) <span class="hint">— optional check</span></label><input id="cProposed" type="number" min="0" step="0.01" value="' + esc(calc.proposed) + '"></div>' +
       '<div><label for="cLast">Last increase effective date</label><input id="cLast" type="date" value="' + esc(calc.lastIncrease) + '"></div>' +
@@ -1437,6 +1459,18 @@
           var curL = leaseOnDate(un.id, todayISO());
           var prevL = curL ? prevLease(un.id, curL) : null;
           if (curL && prevL && turnoverForLease(un.id, curL).isNewTenant && normTenant(curL.tenant) !== normTenant(prevL.tenant)) { calc.newTenancy = true; }
+          /* The increase year is not asked per lease — it is inferred
+             from the start date of the lease the increase belongs to
+             (the one whose effective date prefilled "last increase",
+             else the current/latest lease), so the AIP that applies is
+             the AIP of that lease's start year. Only applied when an
+             AIP figure exists for that year; the dropdown stays as a
+             manual override for planning a future increase. */
+          var yearLease = null;
+          for (var j = 0; j < ls.length; j++) { if (ls[j].effectiveDate) { yearLease = ls[j]; break; } }
+          if (!yearLease) yearLease = curL || ls[0] || null;
+          var ly = leaseYear(yearLease);
+          if (ly != null && aipFor(ly) != null) calc.year = ly;
         }
         renderCalc();
       });
