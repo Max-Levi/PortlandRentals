@@ -273,6 +273,31 @@
       .notreq { font-size:.88rem; color:var(--ink-2); padding:.3rem 0; border-bottom:1px dotted var(--line); }
       .notreq:last-child { border-bottom:0; }
       .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      /* ---------- ledger redesign ---------- */
+      table.ledger.zebra tbody tr:nth-child(even) { background: var(--surface-2); }
+      table.ledger tbody tr.clickable { cursor: pointer; }
+      table.ledger tbody tr.clickable:hover { background: var(--brand-soft); }
+      table.ledger tfoot tr.totals td { font-weight: 700; border-top: 3px double var(--line-strong); border-bottom: 0; padding-top: .55rem; }
+      table.ledger th.sortable:hover { color: var(--ink); }
+      .tablewrap.sticky { max-height: 72vh; overflow: auto; }
+      .tablewrap.sticky thead th { position: sticky; top: 0; background: var(--surface); z-index: 2; }
+      .crumbs { display: flex; align-items: center; gap: .25rem; flex-wrap: wrap; margin-bottom: .8rem; }
+      .crumbs .sep { color: var(--ink-3); font-weight: 700; }
+      .crumbs .cur { font-weight: 700; padding: .25rem .4rem; }
+      table.terms { width: 100%; border-collapse: collapse; font-size: .93rem; }
+      table.terms th { text-align: left; width: 34%; color: var(--ink-2); font-weight: 600; padding: .45rem .6rem .45rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+      table.terms td { padding: .45rem 0; border-bottom: 1px solid var(--line); }
+      tr.gaprow td { color: var(--amber); font-weight: 600; background: var(--amber-bg); }
+      @media print {
+        .toolbar, footer.foot, #toast, dialog.modal, .btn { display: none !important; }
+        body { background: #fff; }
+        main { max-width: none; padding: 0; }
+        .view { display: none !important; }
+        .view.active { display: block !important; }
+        .card, .stat { box-shadow: none; break-inside: avoid; }
+        .tablewrap, .tablewrap.sticky { overflow: visible; max-height: none; }
+        a { color: inherit; text-decoration: none; }
+      }
       footer.foot { max-width: 1180px; margin: 0 auto; padding: 0 1rem 2.5rem; color: var(--ink-3); font-size: .85rem; }
       footer.foot a { color: var(--brand); }
       a { color: var(--brand); }
@@ -300,11 +325,11 @@
         </button>
       </div>
       <nav class="tabs" role="tablist" aria-label="Sections">
-        <button class="tab" role="tab" data-tab="overview" aria-selected="true" type="button">Overview</button>
-        <button class="tab" role="tab" data-tab="units" aria-selected="false" type="button">Units &amp; leases</button>
+        <button class="tab" role="tab" data-tab="overview" aria-selected="true" type="button">Rent Roll</button>
+        <button class="tab" role="tab" data-tab="units" aria-selected="false" type="button">Properties</button>
         <button class="tab" role="tab" data-tab="calc" aria-selected="false" type="button">Rent calculator</button>
-        <button class="tab" role="tab" data-tab="compliance" aria-selected="false" type="button">Compliance</button>
-        <button class="tab" role="tab" data-tab="docs" aria-selected="false" type="button">Documents &amp; sources</button>
+        <button class="tab" role="tab" data-tab="compliance" aria-selected="false" type="button">Close &amp; Journal</button>
+        <button class="tab" role="tab" data-tab="docs" aria-selected="false" type="button">Documents register</button>
         <button class="tab" role="tab" data-tab="rules" aria-selected="false" type="button">Statute rules</button>
         <button class="tab" role="tab" data-tab="data" aria-selected="false" type="button">Data &amp; JSON</button>
       </nav>
@@ -429,7 +454,16 @@
       editDocRecLink: null,
       dirty: false,
       snapshot: null,        // state copy taken before a Load replaced it
-      snapshotName: ''
+      snapshotName: '',
+      rrDate: null,
+      sortRR: { key: 'unit', dir: 1 },
+      sortReg: { key: 'lease', dir: -1 },
+      docFilterStatus: 'all',
+      docFilterAging: 'all',
+      closeYear: new Date().getFullYear(),
+      journalFilter: 'all',
+      propId: null,
+      leaseDetailId: null
     };
     // Handle for the file the user last saved to or loaded from, via the
     // File System Access API. Kept in memory only for this session so the
@@ -538,6 +572,312 @@
       return hits.length ? hits[hits.length - 1] : null;
     }
 
+    /* ================= ledger / register derivations (view layer only) ================= */
+    function addYearsISO(iso, n) { if (!iso) return ''; var p = String(iso).split('-'); return (Number(p[0]) + n) + '-' + p[1] + '-' + p[2]; }
+    function leaseStatusFor(unit, iso) {
+      var cl = leaseOnDate(unit.id, iso || todayISO());
+      if (!cl) {
+        if (!leasesForUnit(unit.id).length) return { label: 'No leases', cls: '' };
+        return { label: 'Vacant', cls: 'red' };
+      }
+      if (cl.endDate) { var d = daysUntil(cl.endDate); if (d != null && d >= 0 && d <= 45) return { label: 'Expiring ' + fmtDate(cl.endDate), cls: 'amber' }; }
+      return { label: 'Current', cls: 'green' };
+    }
+    function nextIncreaseDate(unit) {
+      var effs = leasesForUnit(unit.id).map(function (l) { return l.effectiveDate; }).filter(Boolean).sort();
+      if (effs.length) return addYearsISO(effs[effs.length - 1], 1);
+      var cl = leaseOnDate(unit.id, todayISO()) || latestLease(unit.id);
+      if (cl && cl.startDate) return addYearsISO(cl.startDate, 1);
+      return '';
+    }
+    function bankedLedgerRows(unitId) {
+      var rows = []; var running = null;
+      leasesForUnit(unitId).forEach(function (l) {
+        var b = num(l.bankedBegin), e = num(l.bankedEarned), u = num(l.bankedUsed);
+        if (b == null && e == null && u == null) return;
+        var end = bankedEnd(l); if (end != null) running = end;
+        var events = [];
+        if (b != null && rows.length === 0) events.push('Opening banked balance carried in');
+        var t = turnoverForLease(unitId, l);
+        if (num(l.incBanked)) events.push('Increase taken using banked rent (' + money(num(l.incBanked)) + ')');
+        if (e != null && e > 0) events.push('Allowable increase not taken — banked');
+        if (t.isNewTenant && t.type !== 'first') events.push('New tenancy');
+        if (!events.length) events.push('Lease beginning ' + fmtDate(l.startDate));
+        rows.push({ leaseId: l.id, date: l.effectiveDate || l.startDate, event: events.join('; '), earned: e, used: u, balance: running });
+      });
+      return rows;
+    }
+    function rentChargedYear(unitId, year) {
+      var total = 0, any = false;
+      var y0 = year + '-01-01', y1 = year + '-12-31';
+      leasesForUnit(unitId).forEach(function (l) {
+        if (!l.startDate) return;
+        var s = l.startDate > y0 ? l.startDate : y0;
+        var e = (!l.endDate || l.endDate > y1) ? y1 : l.endDate;
+        if (e < s) return;
+        var r = num(l.rent); if (r == null) return;
+        total += r * (daysBetween(s, e) + 1) / 30.4375; any = true;
+      });
+      return any ? Math.round(total * 100) / 100 : null;
+    }
+    function docRegisterRows() {
+      ensureStateShape();
+      var rows = [];
+      state.units.forEach(function (u) {
+        var p = propById(u.propertyId);
+        leasesForUnit(u.id).forEach(function (l) {
+          var info = getLeaseDocRequirements(u, l);
+          info.list.forEach(function (r) {
+            if (r.status === 'not-required') return;
+            var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0] || { name: r.docId, url: '', urlLabel: '' };
+            var cs = checkStateFor(l, r.docId);
+            var daysOut = null;
+            if (!cs.done && l.startDate) daysOut = Math.max(0, daysBetween(l.startDate, todayISO()));
+            rows.push({ unitId: u.id, leaseId: l.id, docId: r.docId, propName: p ? p.name : '', unitLabel: u.label, tenant: l.tenant || '', leaseStart: l.startDate, docName: doc.name, why: r.reason, status: r.status, done: cs.done, givenDate: cs.givenDate, daysOut: daysOut, myDocUrl: cs.myDocUrl, officialUrl: doc.url || '', officialLabel: doc.urlLabel || 'Official source' });
+          });
+        });
+      });
+      return rows;
+    }
+    function journalEvents() {
+      ensureStateShape();
+      var evs = [];
+      function where(u) { var p = u ? propById(u.propertyId) : null; return (p ? p.name + ' · ' : '') + (u ? 'Unit ' + u.label : ''); }
+      state.units.forEach(function (u) {
+        leasesForUnit(u.id).forEach(function (l) {
+          if (l.startDate) evs.push({ date: l.startDate, type: 'lease', unitId: u.id, leaseId: l.id, where: where(u), event: 'Lease signed', detail: (l.tenant || 'Tenant not recorded') + ' · ' + money(num(l.rent)) + '/mo · ' + turnoverForLease(u.id, l).label });
+          if (l.noticeDate) evs.push({ date: l.noticeDate, type: 'increase', unitId: u.id, leaseId: l.id, where: where(u), event: 'Increase notice given', detail: 'For increase effective ' + (l.effectiveDate ? fmtDate(l.effectiveDate) : '—') });
+          if (l.effectiveDate) evs.push({ date: l.effectiveDate, type: 'increase', unitId: u.id, leaseId: l.id, where: where(u), event: 'Increase effective', detail: 'AIP ' + money(num(l.incAip)) + ' · new tenancy ' + money(num(l.incNewTenancy)) + ' · banked ' + money(num(l.incBanked)) });
+          if (l.rightsAck && l.rightsAckDate) evs.push({ date: l.rightsAckDate, type: 'document', unitId: u.id, leaseId: l.id, where: where(u), event: 'Rights document acknowledged', detail: l.tenant || '' });
+          Object.keys(l.checklist || {}).forEach(function (docId) {
+            var cs = l.checklist[docId];
+            if (cs && cs.done && cs.givenDate) {
+              var doc = state.docs.filter(function (d) { return d.id === docId; })[0];
+              evs.push({ date: cs.givenDate, type: 'document', unitId: u.id, leaseId: l.id, where: where(u), event: 'Document recorded', detail: (doc ? doc.name : docId) + (l.tenant ? ' — ' + l.tenant : '') });
+            }
+          });
+        });
+        (state.registrations || []).filter(function (r) { return r.unitId === u.id && r.filed; }).forEach(function (r) {
+          evs.push({ date: r.filedDate || (r.year + '-12-31'), type: 'registration', unitId: u.id, leaseId: null, where: where(u), event: r.year + ' registration filed', detail: 'Fee ' + money(num(r.fee) != null ? num(r.fee) : 55) });
+        });
+      });
+      (state.docRecords || []).forEach(function (r) {
+        if (!r.givenDate) return;
+        var u = (r.unitId && r.unitId !== 'common') ? unitById(r.unitId) : null;
+        var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0];
+        evs.push({ date: r.givenDate, type: 'document', unitId: u ? u.id : null, leaseId: null, where: r.unitId === 'common' ? 'Common area' : where(u), event: 'Document given', detail: (doc ? doc.name : r.docId) + (r.tenant ? ' — ' + r.tenant : '') + (r.ackDate ? ' · ack ' + fmtDate(r.ackDate) : '') });
+      });
+      evs.sort(function (a, b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
+      return evs;
+    }
+    function thSort(attr, key, label, sort, right) {
+      var arrow = sort.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : '';
+      return '<th class="' + (right ? 'r ' : '') + 'sortable" data-' + attr + '="' + key + '" title="Sort by ' + esc(label) + '" style="cursor:pointer">' + esc(label) + arrow + '</th>';
+    }
+    function openUnit(unitId) {
+      var u = unitById(unitId); if (!u) return;
+      ui.unitId = unitId; ui.propId = u.propertyId; ui.leaseDetailId = null; ui.editLeaseId = null; ui.leaseFormOpen = false;
+      switchTab('units');
+    }
+    function openLease(unitId, leaseId) {
+      var u = unitById(unitId); if (!u) return;
+      ui.unitId = unitId; ui.propId = u.propertyId; ui.leaseDetailId = leaseId; ui.editLeaseId = null; ui.leaseFormOpen = false;
+      switchTab('units');
+    }
+
+    /* ================= Rent Roll (home spreadsheet) ================= */
+    function rentRollRows() {
+      var d = ui.rrDate || todayISO();
+      var rows = state.units.map(function (u) {
+        var p = propById(u.propertyId);
+        var l = leaseOnDate(u.id, d);
+        return { unit: u, propName: p ? p.name : '', label: u.label, tenant: l ? (l.tenant || 'Tenant not recorded') : '', lease: l, rent: l ? num(l.rent) : null, status: leaseStatusFor(u, d), banked: currentBanked(u), nextInc: nextIncreaseDate(u) };
+      });
+      var key = ui.sortRR.key, dir = ui.sortRR.dir;
+      rows.sort(function (a, b) {
+        var va, vb;
+        if (key === 'rent') { va = a.rent == null ? -1 : a.rent; vb = b.rent == null ? -1 : b.rent; }
+        else if (key === 'banked') { va = a.banked == null ? -1 : a.banked; vb = b.banked == null ? -1 : b.banked; }
+        else if (key === 'tenant') { va = (a.tenant || '').toLowerCase(); vb = (b.tenant || '').toLowerCase(); }
+        else { va = (a.propName + ' ' + a.label).toLowerCase(); vb = (b.propName + ' ' + b.label).toLowerCase(); }
+        return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
+      });
+      return rows;
+    }
+    function rentRollHTML() {
+      var d = ui.rrDate || todayISO();
+      var rows = rentRollRows();
+      var totRent = 0, totBanked = 0;
+      rows.forEach(function (r) { if (r.rent != null) totRent += r.rent; if (r.banked != null) totBanked += r.banked; });
+      var h = '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Rent Roll</h2><p class="sub" style="margin:.2rem 0 0">One row per unit, as of the date shown — tenant and rent come from the lease covering that date. Select a row to open the unit page.</p></div>' +
+        '<label style="margin:0">As of <input type="date" id="rrDate" value="' + esc(d) + '" style="width:auto"></label>' +
+        '<button class="btn small" type="button" id="rrToday">Today</button></div>';
+      if (!rows.length) h += '<div class="empty" style="margin-top:.8rem"><p>No units yet. Add properties and units under the Properties tab.</p></div>';
+      else {
+        h += '<div class="tablewrap sticky" style="margin-top:.7rem"><table class="ledger zebra"><thead><tr>' +
+          thSort('rr-sort', 'unit', 'Unit', ui.sortRR, false) +
+          thSort('rr-sort', 'tenant', 'Tenant', ui.sortRR, false) +
+          '<th>Lease dates</th>' +
+          thSort('rr-sort', 'rent', 'Rent /mo', ui.sortRR, true) +
+          '<th>Status</th>' +
+          thSort('rr-sort', 'banked', 'Banked balance', ui.sortRR, true) +
+          '<th>Next increase</th></tr></thead><tbody>' +
+          rows.map(function (r) {
+            return '<tr class="clickable" data-goto-unit="' + r.unit.id + '" title="Open unit page"><td><strong>' + esc(r.propName + ' · Unit ' + r.label) + '</strong>' + (r.unit.exempt ? '<br><span class="pill blue">Exempt</span>' : '') + '</td>' +
+              '<td>' + (r.lease ? esc(r.tenant) : '<span class="muted">— vacant —</span>') + '</td>' +
+              '<td class="sub">' + (r.lease ? fmtDate(r.lease.startDate) + ' → ' + (r.lease.endDate ? fmtDate(r.lease.endDate) : 'ongoing') : '—') + '</td>' +
+              '<td class="r num">' + money(r.rent) + '</td>' +
+              '<td><span class="pill ' + r.status.cls + '">' + esc(r.status.label) + '</span></td>' +
+              '<td class="r num">' + money(r.banked) + '</td>' +
+              '<td class="sub">' + (r.nextInc ? fmtDate(r.nextInc) : '—') + '</td></tr>';
+          }).join('') +
+          '</tbody><tfoot><tr class="totals"><td colspan="3">Totals — ' + rows.length + ' unit' + (rows.length === 1 ? '' : 's') + '</td><td class="r num">' + money(totRent) + '</td><td></td><td class="r num">' + money(totBanked) + '</td><td></td></tr></tfoot></table></div>' +
+          '<p class="sub" style="margin:.5rem 0 0">Banked balance is the latest balance on file for each unit — banked rent does not expire. Next increase is 12 months after the last increase effective date on file, or after the current lease start when no increase is recorded.</p>';
+      }
+      return h + '</div>';
+    }
+    function wireRentRoll(el) {
+      var rd = $('#rrDate', el);
+      if (rd) rd.addEventListener('change', function () { ui.rrDate = rd.value || todayISO(); renderOverview(); });
+      var rt = $('#rrToday', el);
+      if (rt) rt.addEventListener('click', function () { ui.rrDate = todayISO(); renderOverview(); });
+      $$('[data-rr-sort]', el).forEach(function (th) { th.addEventListener('click', function () {
+        var k = th.getAttribute('data-rr-sort');
+        if (ui.sortRR.key === k) ui.sortRR.dir *= -1; else { ui.sortRR.key = k; ui.sortRR.dir = 1; }
+        renderOverview();
+      }); });
+      $$('[data-goto-unit]', el).forEach(function (tr) { tr.addEventListener('click', function () { openUnit(tr.getAttribute('data-goto-unit')); }); });
+    }
+
+    /* ================= Documents Register ================= */
+    function docRegisterHTML() {
+      var rows = docRegisterRows();
+      var fs = ui.docFilterStatus || 'all', fa = ui.docFilterAging || 'all';
+      var out = rows.filter(function (r) { return !r.done; });
+      var doneCount = rows.length - out.length;
+      var outCur = out.filter(function (r) { return r.daysOut != null && r.daysOut <= 30; }).length;
+      var out30 = out.filter(function (r) { return r.daysOut != null && r.daysOut > 30; }).length;
+      var shown = rows.filter(function (r) {
+        if (fs === 'outstanding' && r.done) return false;
+        if (fs === 'done' && !r.done) return false;
+        if (fa === 'current' && (r.done || r.daysOut == null || r.daysOut > 30)) return false;
+        if (fa === 'over30' && (r.done || r.daysOut == null || r.daysOut <= 30)) return false;
+        return true;
+      });
+      var key = ui.sortReg.key, dir = ui.sortReg.dir;
+      shown.sort(function (a, b) {
+        var va, vb;
+        if (key === 'doc') { va = a.docName.toLowerCase(); vb = b.docName.toLowerCase(); }
+        else if (key === 'status') { va = a.done ? 1 : 0; vb = b.done ? 1 : 0; }
+        else if (key === 'days') { va = a.daysOut == null ? -1 : a.daysOut; vb = b.daysOut == null ? -1 : b.daysOut; }
+        else { va = a.leaseStart || ''; vb = b.leaseStart || ''; }
+        return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
+      });
+      var h = '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Documents Register</h2><p class="sub" style="margin:.2rem 0 0">Every required document from every lease in one register. Outstanding items age from the lease start date, like an A/R aging report. Select a row to open the lease page.</p></div></div>' +
+        '<div class="rowline" style="margin-top:.6rem"><span class="pill ' + (out.length ? 'amber' : 'green') + '">' + out.length + ' outstanding</span>' +
+        '<span class="pill">Current (≤30 days): ' + outCur + '</span>' +
+        '<span class="pill ' + (out30 ? 'red' : '') + '">30+ days outstanding: ' + out30 + '</span>' +
+        '<span class="pill green">' + doneCount + ' completed</span><span style="flex:1"></span>' +
+        '<label style="margin:0">Status <select id="regStatusFilter" style="width:auto"><option value="all"' + (fs === 'all' ? ' selected' : '') + '>All</option><option value="outstanding"' + (fs === 'outstanding' ? ' selected' : '') + '>Outstanding</option><option value="done"' + (fs === 'done' ? ' selected' : '') + '>Completed</option></select></label>' +
+        '<label style="margin:0">Aging <select id="regAgingFilter" style="width:auto"><option value="all"' + (fa === 'all' ? ' selected' : '') + '>All</option><option value="current"' + (fa === 'current' ? ' selected' : '') + '>Current (≤30 days)</option><option value="over30"' + (fa === 'over30' ? ' selected' : '') + '>30+ days</option></select></label></div>';
+      if (!rows.length) h += '<div class="empty" style="margin-top:.8rem"><p>No leases on file yet, so the register is empty. Add leases under Properties and every required signing document will appear here.</p></div>';
+      else if (!shown.length) h += '<div class="empty" style="margin-top:.8rem"><p>Nothing matches the current filters.</p></div>';
+      else {
+        h += '<div class="tablewrap sticky" style="margin-top:.7rem"><table class="ledger zebra"><thead><tr>' +
+          thSort('reg-sort', 'lease', 'Lease', ui.sortReg, false) +
+          thSort('reg-sort', 'doc', 'Document', ui.sortReg, false) +
+          '<th>Why required</th>' +
+          thSort('reg-sort', 'status', 'Status', ui.sortReg, false) +
+          '<th>Date given</th>' +
+          thSort('reg-sort', 'days', 'Days out', ui.sortReg, true) +
+          '<th>My document</th><th>Official source</th></tr></thead><tbody>' +
+          shown.map(function (r) {
+            var whyShort = r.why.split('.')[0] + '.';
+            return '<tr class="clickable" data-reg-goto="' + r.unitId + ':' + r.leaseId + '" title="Open lease page"><td><strong>' + esc(r.propName + ' · Unit ' + r.unitLabel) + '</strong><br><span class="sub">' + esc(r.tenant || 'Tenant not recorded') + ' · from ' + fmtDate(r.leaseStart) + '</span></td>' +
+              '<td><strong>' + esc(r.docName) + '</strong>' + (r.status === 'conditional' ? ' <span class="pill amber">If pre-1978</span>' : '') + '</td>' +
+              '<td class="sub">' + esc(whyShort) + '</td>' +
+              '<td>' + (r.done ? '<span class="pill green">Done</span>' : '<span class="pill amber">Outstanding</span>') + '</td>' +
+              '<td class="sub">' + (r.givenDate ? fmtDate(r.givenDate) : '—') + '</td>' +
+              '<td class="r num">' + (r.done ? '—' : (r.daysOut == null ? '—' : (r.daysOut > 30 ? '<span class="pill red">' + r.daysOut + ' d</span>' : r.daysOut + ' d'))) + '</td>' +
+              '<td>' + (r.myDocUrl ? '<a href="' + esc(r.myDocUrl) + '" target="_blank" rel="noopener">Open my copy ↗</a>' : '<span class="muted">—</span>') + '</td>' +
+              '<td>' + (r.officialUrl ? '<a href="' + esc(r.officialUrl) + '" target="_blank" rel="noopener">' + esc(r.officialLabel) + '</a>' : '<span class="muted">Landlord-drafted</span>') + '</td></tr>';
+          }).join('') + '</tbody></table></div>';
+      }
+      return h + '</div>';
+    }
+    function wireRegister(el) {
+      var sf = $('#regStatusFilter', el);
+      if (sf) sf.addEventListener('change', function () { ui.docFilterStatus = sf.value; renderDocs(); });
+      var af = $('#regAgingFilter', el);
+      if (af) af.addEventListener('change', function () { ui.docFilterAging = af.value; renderDocs(); });
+      $$('[data-reg-sort]', el).forEach(function (th) { th.addEventListener('click', function () {
+        var k = th.getAttribute('data-reg-sort');
+        if (ui.sortReg.key === k) ui.sortReg.dir *= -1; else { ui.sortReg.key = k; ui.sortReg.dir = 1; }
+        renderDocs();
+      }); });
+      $$('[data-reg-goto]', el).forEach(function (tr) { tr.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('a')) return;
+        var parts = tr.getAttribute('data-reg-goto').split(':');
+        openLease(parts[0], parts.slice(1).join(':'));
+      }); });
+    }
+
+    /* ================= Year-End Close & Journal ================= */
+    function closeJournalHTML() {
+      var yr = Number(ui.closeYear) || new Date().getFullYear();
+      var yearsSet = {};
+      state.units.forEach(function (u) { yearsSpanned(u.id).forEach(function (y) { yearsSet[y] = true; }); });
+      state.aip.forEach(function (a) { yearsSet[a.year] = true; });
+      var years = Object.keys(yearsSet).map(Number).sort(function (a, b) { return b - a; });
+      if (!years.length) years = [yr];
+      if (years.indexOf(yr) === -1) yr = years[0];
+      var tot = { rent: 0, aip: 0, earned: 0, used: 0, fees: 0 };
+      var rowsHtml = state.units.map(function (u) {
+        var p = propById(u.propertyId);
+        var rc = rentChargedYear(u.id, yr);
+        var l = leaseOverlappingYear(u.id, yr);
+        var aipPctVal = aipFor(yr);
+        var aipAmt = (l && num(l.rent) != null && aipPctVal != null) ? Math.round(num(l.rent) * aipPctVal) / 100 : null;
+        var earned = 0, used = 0, anyB = false, ending = null;
+        leasesForUnit(u.id).forEach(function (x) {
+          if (leaseYear(x) === yr) { if (num(x.bankedEarned) != null) { earned += num(x.bankedEarned); anyB = true; } if (num(x.bankedUsed) != null) { used += num(x.bankedUsed); anyB = true; } }
+          if (x.startDate && x.startDate <= yr + '-12-31') { var be = bankedEnd(x); if (be != null) ending = be; }
+        });
+        var reg = regFor(u.id, yr);
+        if (rc != null) tot.rent += rc; if (aipAmt != null) tot.aip += aipAmt; tot.earned += earned; tot.used += used; if (reg && reg.filed) tot.fees += (num(reg.fee) != null ? num(reg.fee) : 55);
+        return '<tr class="clickable" data-goto-unit="' + u.id + '" title="Open unit page"><td><strong>' + esc((p ? p.name + ' · ' : '') + 'Unit ' + u.label) + '</strong></td>' +
+          '<td class="r num">' + money(rc) + '</td><td class="r num">' + (aipAmt != null ? money(aipAmt) : '—') + '</td>' +
+          '<td class="r num">' + (anyB ? money(earned) : '—') + '</td><td class="r num">' + (anyB ? money(used) : '—') + '</td>' +
+          '<td class="r num">' + money(ending) + '</td>' +
+          '<td>' + (reg && reg.filed ? '<span class="pill green">Filed</span> ' + money(num(reg.fee) != null ? num(reg.fee) : 55) : '<span class="pill amber">Not filed</span>') + '</td></tr>';
+      }).join('');
+      var h = '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Year-End Close — ' + yr + '</h2><p class="sub" style="margin:.2rem 0 0">Trial-balance style summary, derived entirely from the leases — nothing here is typed in per year. Rent charged is prorated by the days each lease covered in the year.</p></div>' +
+        '<label style="margin:0">Year <select id="closeYearSel" style="width:auto">' + years.map(function (y) { return '<option value="' + y + '"' + (yr === y ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select></label></div>';
+      if (!state.units.length) h += '<div class="empty" style="margin-top:.8rem"><p>No units yet.</p></div>';
+      else h += '<div class="tablewrap" style="margin-top:.7rem"><table class="ledger zebra"><thead><tr><th>Unit</th><th class="r">Rent charged</th><th class="r">AIP allowed</th><th class="r">Banked earned</th><th class="r">Banked used</th><th class="r">Banked ending</th><th>Registration</th></tr></thead><tbody>' + rowsHtml + '</tbody>' +
+        '<tfoot><tr class="totals"><td>Totals</td><td class="r num">' + money(tot.rent) + '</td><td class="r num">' + money(tot.aip) + '</td><td class="r num">' + money(tot.earned) + '</td><td class="r num">' + money(tot.used) + '</td><td></td><td class="num">Fees ' + money(tot.fees) + '</td></tr></tfoot></table></div>' +
+        '<p class="sub" style="margin:.5rem 0 0">AIP allowed is the dollar AIP component on the rent of the lease in effect for the year (AIP ' + pct(aipFor(yr)) + '). Banked earned / used are the figures recorded on leases starting in ' + yr + '; banked ending is the balance at year-end. Per-unit detail lives under Properties → unit → Registration history.</p>';
+      h += '</div>';
+      var evs = journalEvents();
+      var f = ui.journalFilter || 'all';
+      var shownEvs = evs.filter(function (e) { return f === 'all' || e.type === f; });
+      h += '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Journal</h2><p class="sub" style="margin:.2rem 0 0">Every dated event across all properties, newest first — the audit trail. Select a row to open the unit.</p></div>' +
+        '<label style="margin:0">Show <select id="journalFilter" style="width:auto"><option value="all"' + (f === 'all' ? ' selected' : '') + '>All events</option><option value="lease"' + (f === 'lease' ? ' selected' : '') + '>Leases signed</option><option value="increase"' + (f === 'increase' ? ' selected' : '') + '>Notices &amp; increases</option><option value="registration"' + (f === 'registration' ? ' selected' : '') + '>Registrations</option><option value="document"' + (f === 'document' ? ' selected' : '') + '>Documents</option></select></label></div>';
+      if (!shownEvs.length) h += '<div class="empty" style="margin-top:.8rem"><p>No events recorded' + (f !== 'all' ? ' of this type' : '') + ' yet.</p></div>';
+      else h += '<div class="tablewrap sticky" style="margin-top:.7rem"><table class="ledger zebra"><thead><tr><th>Date</th><th>Unit</th><th>Event</th><th>Detail</th></tr></thead><tbody>' +
+        shownEvs.map(function (e) { return '<tr' + (e.unitId ? ' class="clickable" data-goto-unit="' + e.unitId + '"' : '') + '><td class="num" style="white-space:nowrap">' + fmtDate(e.date) + '</td><td>' + esc(e.where) + '</td><td><strong>' + esc(e.event) + '</strong></td><td class="sub">' + esc(e.detail) + '</td></tr>'; }).join('') +
+        '</tbody></table></div>';
+      h += '</div>';
+      return h;
+    }
+    function wireCloseJournal(el) {
+      var cs = $('#closeYearSel', el);
+      if (cs) cs.addEventListener('change', function () { ui.closeYear = Number(cs.value); renderCompliance(); });
+      var jf = $('#journalFilter', el);
+      if (jf) jf.addEventListener('change', function () { ui.journalFilter = jf.value; renderCompliance(); });
+      $$('[data-goto-unit]', el).forEach(function (tr) { tr.addEventListener('click', function () { openUnit(tr.getAttribute('data-goto-unit')); }); });
+    }
+
     /* ================= toast & confirm ================= */
     var toastTimer = null;
     function toast(msg) {
@@ -595,6 +935,12 @@
       return 'in ' + d + ' day' + (d === 1 ? '' : 's');
     }
     function renderOverview() {
+      renderOverviewCore();
+      var elOv = $('#view-overview');
+      elOv.insertAdjacentHTML('afterbegin', rentRollHTML());
+      wireRentRoll(elOv);
+    }
+    function renderOverviewCore() {
       var el = $('#view-overview');
       var alerts = [];
       var cy = new Date().getFullYear();
@@ -715,7 +1061,396 @@
       return opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === sel ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
     }
 
+    /* ================= drill-in pages: Properties → Property → Unit → Lease ================= */
+    function crumbsHTML(level, p, u, l) {
+      var h = '<nav class="crumbs" aria-label="Breadcrumb"><button class="btn small ghost" type="button" data-nav-root>Properties</button>';
+      if (p) h += '<span class="sep">›</span>' + (level === 'property' ? '<span class="cur">' + esc(p.name) + '</span>' : '<button class="btn small ghost" type="button" data-nav-prop="' + p.id + '">' + esc(p.name) + '</button>');
+      if (u) h += '<span class="sep">›</span>' + (level === 'unit' ? '<span class="cur">Unit ' + esc(u.label) + '</span>' : '<button class="btn small ghost" type="button" data-nav-unit="' + u.id + '">Unit ' + esc(u.label) + '</button>');
+      if (l) h += '<span class="sep">›</span><span class="cur">Lease ' + fmtDate(l.startDate) + '</span>';
+      if (level !== 'root') h += '<span style="flex:1"></span><button class="btn small" type="button" data-nav-back>← Back</button>';
+      return h + '</nav>';
+    }
+    function propEditFormHTML(p) {
+      return '<form data-prop-form="' + p.id + '" style="margin-top:.9rem"><div class="form-grid">' +
+        '<div><label>Property name</label><input name="name" value="' + esc(p.name) + '" required></div>' +
+        '<div><label>Street address</label><input name="address" value="' + esc(p.address) + '"></div>' +
+        '<div><label>City</label><input name="city" value="' + esc(p.city) + '"></div>' +
+        '<div><label>State</label><input name="state" value="' + esc(p.state) + '"></div>' +
+        '<div><label>ZIP</label><input name="zip" value="' + esc(p.zip) + '"></div>' +
+        '<div><label>Owner-occupied?</label><select name="ownerOccupied">' +
+          ['unknown', 'yes', 'no'].map(function (v) { return '<option value="' + v + '"' + (p.ownerOccupied === v ? ' selected' : '') + '>' + (v === 'unknown' ? 'Not recorded' : (v === 'yes' ? 'Yes' : 'No')) + '</option>'; }).join('') + '</select></div>' +
+        '<div><label>City license / registration no.</label><input name="licenseNo" value="' + esc(p.licenseNo) + '"></div>' +
+        '<div><label>Built before 1978? <span class="hint">— decides if lead documents are required</span></label><select name="pre1978">' + [['unknown','Not recorded'],['yes','Yes — pre-1978 (lead docs apply)'],['no','No — built 1978 or later']].map(function (v) { return '<option value="' + v[0] + '"' + ((p.pre1978 || 'unknown') === v[0] ? ' selected' : '') + '>' + v[1] + '</option>'; }).join('') + '</select></div>' +
+        '<div><label>Year built</label><input name="yearBuilt" type="number" min="1600" max="2100" value="' + esc(p.yearBuilt || '') + '"></div>' +
+        '<div class="span2"><label>Notes</label><input name="notes" value="' + esc(p.notes) + '"></div>' +
+        '</div><div class="form-actions"><button class="btn primary" type="submit">Save property</button></div></form>';
+    }
+    function unitAddFormHTML(p) {
+      return '<form data-unit-add="' + p.id + '"><div class="form-grid">' +
+        '<div><label>Unit label <span class="hint">(e.g. 1, 2, Rear)</span></label><input name="label" required></div>' +
+        '<div><label>Bedrooms</label><input name="beds" type="number" min="0" step="1"></div>' +
+        '<div><label>Bathrooms</label><input name="baths" type="number" min="0" step="0.5"></div>' +
+        '<div><label>Kitchen</label><select name="kitchen"><option value="">Not recorded</option><option>Full kitchen</option><option>Kitchenette</option><option>Shared kitchen</option><option>None</option></select></div>' +
+        '<div><label>Base Rent ($/mo) <span class="hint">— rent on June 1, 2020 (§6-233)</span></label><input name="baseRent" type="number" min="0" step="0.01"></div>' +
+        '<div><label>Base Rent basis</label><select name="baseBasis"><option value="">Not recorded</option><option>June 1, 2020 rent</option><option>First rent — new unit</option><option>Banked Rent on re-entry</option><option>Rent Board determination</option></select></div>' +
+        '<div><label>Coverage</label><select name="exempt">' + exemptOptions('') + '</select></div>' +
+        '</div><div class="form-actions"><button class="btn primary" type="submit">Add unit</button></div></form>';
+    }
+    function unitEditFormHTML(u) {
+      return '<form data-unit-form="' + u.id + '" style="margin-top:.9rem"><div class="form-grid">' +
+        '<div><label>Unit label</label><input name="label" value="' + esc(u.label) + '" required></div>' +
+        '<div><label>Bedrooms</label><input name="beds" type="number" min="0" step="1" value="' + esc(u.beds) + '"></div>' +
+        '<div><label>Bathrooms</label><input name="baths" type="number" min="0" step="0.5" value="' + esc(u.baths) + '"></div>' +
+        '<div><label>Kitchen</label><select name="kitchen">' + ['', 'Full kitchen', 'Kitchenette', 'Shared kitchen', 'None'].map(function (k) { return '<option value="' + k + '"' + (u.kitchen === k ? ' selected' : '') + '>' + (k || 'Not recorded') + '</option>'; }).join('') + '</select></div>' +
+        '<div><label>Base Rent ($/mo)</label><input name="baseRent" type="number" min="0" step="0.01" value="' + esc(u.baseRent) + '"></div>' +
+        '<div><label>Base Rent basis</label><select name="baseBasis">' + ['', 'June 1, 2020 rent', 'First rent — new unit', 'Banked Rent on re-entry', 'Rent Board determination'].map(function (k) { return '<option value="' + k + '"' + (u.baseBasis === k ? ' selected' : '') + '>' + (k || 'Not recorded') + '</option>'; }).join('') + '</select></div>' +
+        '<div><label>Coverage</label><select name="exempt">' + exemptOptions(u.exempt || '') + '</select></div>' +
+        '<div class="span2"><label>Notes</label><input name="notes" value="' + esc(u.notes || '') + '"></div>' +
+        '</div><div class="form-actions"><button class="btn primary" type="submit">Save unit</button></div></form>';
+    }
+    function propertiesPageHTML() {
+      var cy = new Date().getFullYear();
+      var h = '<div class="card"><h2>Properties</h2><p class="sub">Select a property to open it, then a unit, then a lease — each level is its own page, with a breadcrumb at the top to walk back up. Figures below are as of today.</p>';
+      if (!state.properties.length) h += '<div class="empty" style="margin-top:.7rem"><p>No properties yet — add one below.</p></div>';
+      else {
+        var totRent = 0, totBanked = 0;
+        var rows = state.properties.map(function (p) {
+          var units = state.units.filter(function (u) { return u.propertyId === p.id; });
+          var rent = 0, banked = 0, regDue = 0;
+          units.forEach(function (u) { var r = rentOnDate(u.id, todayISO()); if (r != null) rent += r; var b = currentBanked(u); if (b != null) banked += b; if (leasesForUnit(u.id).length && !regFiled(u.id, cy)) regDue++; });
+          totRent += rent; totBanked += banked;
+          return { p: p, units: units.length, rent: rent, banked: banked, regDue: regDue };
+        });
+        h += '<div class="tablewrap" style="margin-top:.6rem"><table class="ledger zebra"><thead><tr><th>Property</th><th>Address</th><th class="r">Units</th><th class="r">Monthly rent</th><th class="r">Banked total</th><th>' + cy + ' registration</th></tr></thead><tbody>' +
+          rows.map(function (r) {
+            return '<tr class="clickable" data-nav-prop="' + r.p.id + '" title="Open property page"><td><strong>' + esc(r.p.name) + '</strong>' + (r.p.pre1978 === 'yes' ? '<br><span class="pill">Pre-1978 — lead docs</span>' : '') + '</td><td class="sub">' + esc([r.p.address, r.p.city, r.p.state, r.p.zip].filter(Boolean).join(', ')) + '</td><td class="r num">' + r.units + '</td><td class="r num">' + money(r.rent) + '</td><td class="r num">' + money(r.banked) + '</td><td>' + (r.units ? (r.regDue ? '<span class="pill amber">' + r.regDue + ' outstanding</span>' : '<span class="pill green">Filed</span>') : '<span class="muted">—</span>') + '</td></tr>';
+          }).join('') +
+          '</tbody><tfoot><tr class="totals"><td colspan="3">Totals</td><td class="r num">' + money(totRent) + '</td><td class="r num">' + money(totBanked) + '</td><td></td></tr></tfoot></table></div>';
+      }
+      h += '</div>';
+      h += '<div class="card"><h3>Add a property</h3><form id="propAddForm"><div class="form-grid">' +
+        '<div><label>Property name</label><input name="name" required placeholder="e.g. Property #1"></div>' +
+        '<div><label>Street address</label><input name="address"></div>' +
+        '<div><label>City</label><input name="city" value="Portland"></div>' +
+        '<div><label>State</label><input name="state" value="ME"></div>' +
+        '<div><label>ZIP</label><input name="zip"></div>' +
+        '<div><label>Owner-occupied?</label><select name="ownerOccupied"><option value="unknown">Not recorded</option><option value="yes">Yes</option><option value="no">No</option></select></div>' +
+        '<div><label>Built before 1978?</label><select name="pre1978"><option value="unknown">Not recorded</option><option value="yes">Yes — pre-1978</option><option value="no">No</option></select></div>' +
+        '<div><label>Year built</label><input name="yearBuilt" type="number" min="1600" max="2100"></div>' +
+        '</div><div class="form-actions"><button class="btn primary" type="submit">Add property</button></div></form></div>';
+      if (state.units.length) {
+        var ld = ui.lookupDate || todayISO();
+        h += '<div class="card"><h2>Rent on a date</h2><p class="sub">Pick any date — past, today, or future — and the app works out each unit\u2019s tenant and rent from the lease that covers that date. A date no lease covers shows as vacant. This is how rent is answered now: from leases, not from a year someone typed in.</p>' +
+          '<div class="rowline"><label style="margin:0">Date <input type="date" id="lookupDate" value="' + esc(ld) + '" style="width:auto"></label>' +
+          '<button class="btn small" type="button" id="lookupToday">Today</button></div>' +
+          '<div class="tablewrap" style="margin-top:.7rem"><table class="ledger zebra"><thead><tr><th>Unit</th><th>On ' + fmtDate(ld) + '</th><th class="r">Rent</th><th>Lease</th></tr></thead><tbody>' +
+          state.units.map(function (un) {
+            var pr = propById(un.propertyId);
+            var l = leaseOnDate(un.id, ld);
+            return '<tr class="clickable" data-goto-unit="' + un.id + '"><td><strong>' + esc((pr ? pr.name + ' · ' : '') + 'Unit ' + un.label) + '</strong></td>' +
+              (l ? '<td>' + esc(l.tenant || 'Tenant not recorded') + '</td><td class="r num">' + money(num(l.rent)) + '/mo</td><td class="sub">' + fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + '</td>'
+                  : '<td colspan="3"><span class="pill amber">Vacant / no lease covers this date</span></td>') + '</tr>';
+          }).join('') + '</tbody></table></div></div>';
+      }
+      return h;
+    }
+    function propertyPageHTML(p) {
+      var units = state.units.filter(function (u) { return u.propertyId === p.id; });
+      var h = crumbsHTML('property', p, null, null);
+      h += '<div class="card"><div class="prop-head"><div class="grow">' +
+        '<h2 style="margin-bottom:.1rem">' + esc(p.name) + '</h2>' +
+        '<div class="sub">' + esc([p.address, p.city, p.state, p.zip].filter(Boolean).join(', ')) +
+        (p.licenseNo ? ' · City license/registration no. ' + esc(p.licenseNo) : '') +
+        (p.pre1978 === 'yes' ? ' · Built before 1978 — lead documents apply' : (p.pre1978 === 'no' ? ' · Built 1978 or later — no lead documents' : ' · Pre-1978 status not recorded')) +
+        (p.ownerOccupied && p.ownerOccupied !== 'unknown' ? ' · Owner-occupied: ' + esc(p.ownerOccupied) : '') + '</div>' +
+        (p.notes ? '<div class="sub" style="margin-top:.3rem">' + esc(p.notes) + '</div>' : '') +
+        '</div>' +
+        '<button class="btn small" type="button" data-prop-edit="' + p.id + '">' + (ui.editPropId === p.id ? 'Close editor' : 'Edit property') + '</button>' +
+        '<button class="btn small danger" type="button" data-prop-del="' + p.id + '">Delete</button></div>' +
+        (ui.editPropId === p.id ? propEditFormHTML(p) : '') +
+        '</div>';
+      h += '<div class="card"><h3>Units</h3><p class="sub">Select a unit to open its page — lease timeline, banked rent ledger, and registration history.</p>';
+      if (!units.length) h += '<div class="empty"><p>No units added yet — add the first one below.</p></div>';
+      else {
+        var totRent = 0, totBanked = 0;
+        h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Unit</th><th>Tenant today</th><th>Lease dates</th><th class="r">Rent /mo</th><th>Status</th><th class="r">Banked balance</th><th class="r">Leases</th></tr></thead><tbody>' +
+          units.map(function (u) {
+            var cl = leaseOnDate(u.id, todayISO());
+            var ll = latestLease(u.id);
+            var bk = currentBanked(u);
+            if (cl && num(cl.rent) != null) totRent += num(cl.rent);
+            if (bk != null) totBanked += bk;
+            var st = leaseStatusFor(u, todayISO());
+            var show = cl || ll;
+            return '<tr class="clickable" data-goto-unit="' + u.id + '" title="Open unit page"><td><strong>Unit ' + esc(u.label) + '</strong>' + (u.exempt ? '<br><span class="pill blue">Exempt</span>' : '') + '</td>' +
+              '<td>' + (cl ? esc(cl.tenant || 'Tenant not recorded') : (ll ? '<span class="muted">Vacant now</span>' : '<span class="muted">—</span>')) + '</td>' +
+              '<td class="sub">' + (show ? fmtDate(show.startDate) + ' → ' + (show.endDate ? fmtDate(show.endDate) : 'ongoing') : '—') + '</td>' +
+              '<td class="r num">' + (show ? money(num(show.rent)) : '—') + '</td>' +
+              '<td><span class="pill ' + st.cls + '">' + esc(st.label) + '</span></td>' +
+              '<td class="r num">' + money(bk) + '</td>' +
+              '<td class="r num">' + leasesForUnit(u.id).length + '</td></tr>';
+          }).join('') +
+          '</tbody><tfoot><tr class="totals"><td colspan="3">Totals</td><td class="r num">' + money(totRent) + '</td><td></td><td class="r num">' + money(totBanked) + '</td><td></td></tr></tfoot></table></div>';
+      }
+      h += '</div>';
+      h += '<div class="card"><h3>Add a unit</h3>' + unitAddFormHTML(p) + '</div>';
+      return h;
+    }
+    function unitPageHTML(u) {
+      var p = propById(u.propertyId);
+      var ls = leasesDesc(u.id);
+      var cl = leaseOnDate(u.id, todayISO());
+      var cur = cl || (ls.length ? ls[0] : null);
+      var h = crumbsHTML('unit', p, u, null);
+      h += '<div class="card"><div class="prop-head"><div class="grow">' +
+        '<h2 style="margin-bottom:.1rem">' + esc(p ? p.name : '') + ' — Unit ' + esc(u.label) + '</h2>' +
+        '<div class="sub">' +
+        (u.beds !== '' && u.beds != null ? esc(u.beds) + ' bed · ' : '') + (u.baths !== '' && u.baths != null ? esc(u.baths) + ' bath · ' : '') + (u.kitchen ? esc(u.kitchen) + ' · ' : '') +
+        'Base Rent ' + money(num(u.baseRent)) + '/mo' + (u.baseBasis ? ' (' + esc(u.baseBasis) + ')' : '') + '</div>' +
+        (u.exempt ? '<div style="margin-top:.35rem"><span class="pill blue">' + esc(exemptLabel(u.exempt)) + '</span></div>' : '') +
+        (u.notes ? '<div class="sub" style="margin-top:.3rem">' + esc(u.notes) + '</div>' : '') +
+        '</div>' +
+        '<button class="btn small" type="button" data-unit-edit="' + u.id + '">' + (ui.editUnitId === u.id ? 'Close editor' : 'Edit unit') + '</button>' +
+        '<button class="btn small danger" type="button" data-unit-del="' + u.id + '">Delete unit</button></div>';
+      if (cur) {
+        var bk = currentBanked(u);
+        h += '<div class="grid c3" style="margin-top:.8rem">' +
+          '<div class="stat"><div class="k">' + (cl ? 'Rent today' : 'Most recent rent') + '</div><div class="v num">' + money(num(cur.rent)) + '</div><div class="n">' + (cl ? esc(cur.tenant || 'Tenant not recorded') + ' · lease to ' + (cur.endDate ? fmtDate(cur.endDate) : 'ongoing') : 'No lease covers today — unit reads as vacant') + '</div></div>' +
+          '<div class="stat"><div class="k">Banked rent balance</div><div class="v num">' + (bk != null ? money(bk) : '—') + '</div><div class="n">From the latest lease with banked figures · does not expire</div></div>' +
+          '<div class="stat"><div class="k">Deposit held</div><div class="v num">' + money(num(cur.deposit)) + '</div><div class="n">Cap: one month\u2019s rent (' + money(num(cur.rent)) + ')</div></div>' +
+        '</div>';
+        if (num(cur.deposit) != null && num(cur.rent) != null && num(cur.deposit) > num(cur.rent)) {
+          h += '<div class="alert red" style="margin-top:.8rem"><p><span class="t">Deposit exceeds the statutory cap.</span> Security deposits are capped at one month\u2019s rent — ' + money(num(cur.rent)) + ' at the current lease rent — and no application fee may be charged.</p></div>';
+        }
+      } else {
+        h += '<div class="empty" style="margin-top:.8rem"><p>No leases for this unit yet. Add the earliest lease you have and work forward — each new lease\u2019s banked beginning pre-fills from the previous lease\u2019s banked end.</p></div>';
+      }
+      if (ui.editUnitId === u.id) h += unitEditFormHTML(u);
+      h += '</div>';
+
+      /* lease timeline */
+      h += '<div class="card"><h3>Lease timeline</h3>' +
+        '<p class="sub">Each lease with its real <strong>start and end dates</strong> — leave the end date blank for an ongoing / month-to-month tenancy. <strong>Turnover</strong>, <strong>renewals</strong>, and <strong>vacancy gaps</strong> are inferred from the sequence. Select a lease to open its page: terms, rent schedule, and the document checklist for its signing.</p>';
+      if (!ls.length) h += '<div class="empty"><p>No leases yet — add the first one below.</p></div>';
+      else {
+        var asc = leasesForUnit(u.id);
+        var entries = [];
+        asc.forEach(function (l, i) {
+          if (i > 0) {
+            var prev = asc[i - 1];
+            if (prev.endDate && l.startDate) { var gap = daysBetween(prev.endDate, l.startDate) - 1; if (gap > 0) entries.push({ gap: gap, from: prev.endDate, to: l.startDate }); }
+          }
+          entries.push({ lease: l });
+        });
+        entries.reverse();
+        h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Start</th><th>End</th><th>Tenant</th><th class="r">Rent /mo</th><th>Turnover</th><th class="r">Banked end</th><th>Rights</th><th>Status</th></tr></thead><tbody>' +
+          entries.map(function (e) {
+            if (e.gap != null) return '<tr class="gaprow"><td colspan="8">Vacant — ' + e.gap + ' day' + (e.gap === 1 ? '' : 's') + ' between ' + fmtDate(e.from) + ' and ' + fmtDate(e.to) + '</td></tr>';
+            var l = e.lease;
+            var t = turnoverForLease(u.id, l);
+            var st = leaseCovers(l, todayISO()) ? '<span class="pill green">Current</span>' : (l.startDate > todayISO() ? '<span class="pill blue">Upcoming</span>' : '<span class="pill">Ended</span>');
+            return '<tr class="clickable" data-goto-lease="' + l.id + '" title="Open lease page"><td class="num" style="white-space:nowrap">' + fmtDate(l.startDate) + '</td>' +
+              '<td class="num" style="white-space:nowrap">' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + '</td>' +
+              '<td><strong>' + esc(l.tenant || 'Tenant not recorded') + '</strong></td>' +
+              '<td class="r num">' + money(num(l.rent)) + '</td>' +
+              '<td class="sub">' + esc(t.label) + '</td>' +
+              '<td class="r num">' + money(bankedEnd(l)) + '</td>' +
+              '<td>' + (l.rightsAck ? '<span class="pill green">Ack on file</span>' : '<span class="pill amber">Ack missing</span>') + '</td>' +
+              '<td>' + st + '</td></tr>';
+          }).join('') + '</tbody></table></div>';
+      }
+      h += '<div style="margin-top:.9rem"><button class="btn" type="button" data-lease-new="' + u.id + '">' + (ui.leaseFormOpen && !ui.editLeaseId ? 'Close form' : '+ Add a lease') + '</button></div>';
+      if (ui.leaseFormOpen && !ui.leaseDetailId) h += leaseFormHTML(u, ui.editLeaseId ? leaseById(ui.editLeaseId) : null);
+      h += '</div>';
+
+      /* banked rent ledger */
+      var brows = bankedLedgerRows(u.id);
+      h += '<div class="card"><h3>Banked rent ledger</h3>' +
+        '<p class="sub">The unit\u2019s banked rent as an account statement. Banked rent is allowable increase you did not take — it is kept in dollars, <strong>does not expire</strong>, and must be reported at each annual registration.</p>';
+      if (!brows.length) h += '<div class="empty"><p>No banked figures recorded on any lease yet. Enter banked beginning / earned / used on a lease and the statement builds itself.</p></div>';
+      else {
+        var totE = 0, totU = 0, ending = null;
+        brows.forEach(function (r) { if (r.earned != null) totE += r.earned; if (r.used != null) totU += r.used; if (r.balance != null) ending = r.balance; });
+        h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Date</th><th>Event</th><th class="r">Earned</th><th class="r">Used</th><th class="r">Running balance</th></tr></thead><tbody>' +
+          brows.map(function (r) {
+            return '<tr class="clickable" data-goto-lease="' + r.leaseId + '" title="Open lease page"><td class="num" style="white-space:nowrap">' + fmtDate(r.date) + '</td><td>' + esc(r.event) + '</td>' +
+              '<td class="r num">' + (r.earned != null ? money(r.earned) : '—') + '</td>' +
+              '<td class="r num">' + (r.used != null ? money(r.used) : '—') + '</td>' +
+              '<td class="r num"><strong>' + money(r.balance) + '</strong></td></tr>';
+          }).join('') +
+          '</tbody><tfoot><tr class="totals"><td colspan="2">Totals</td><td class="r num">' + money(totE) + '</td><td class="r num">' + money(totU) + '</td><td class="r num">' + money(ending) + '</td></tr></tfoot></table></div>';
+      }
+      h += '</div>';
+
+      /* registration history */
+      h += '<div class="card"><h3>Registration history</h3>' +
+        '<p class="sub">Calendar-year facts the city asks for, worked out from the leases — nothing here is typed in per year. Registration is due Dec 31 each year at $55/unit (§6-151(c)) — mark it filed here. The same figures roll up in the Year-End Close under Close &amp; Journal.</p>';
+      var spanned = yearsSpanned(u.id);
+      h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Year</th><th>Tenant / rent in that year</th><th class="r">AIP</th><th>Turnover in year</th><th>Registration</th></tr></thead><tbody>' +
+        spanned.map(function (yr) {
+          var l = leaseOverlappingYear(u.id, yr);
+          var starts = leasesForUnit(u.id).filter(function (x) { return x.startDate && x.startDate.slice(0, 4) === String(yr); });
+          var turnTxt = starts.length ? starts.map(function (x) { return esc(turnoverForLease(u.id, x).label); }).join('; ') : '—';
+          var reg = regFor(u.id, yr);
+          return '<tr><td class="num"><strong>' + yr + '</strong></td>' +
+            '<td>' + (l ? esc(l.tenant || 'Tenant not recorded') + ' · ' + money(num(l.rent)) + '/mo' : '<span class="muted">Vacant all year</span>') + '</td>' +
+            '<td class="r num">' + pct(aipFor(yr)) + '</td>' +
+            '<td class="sub">' + turnTxt + '</td>' +
+            '<td><label class="check" style="padding:0"><input type="checkbox" data-reg-toggle="' + u.id + ':' + yr + '"' + (reg && reg.filed ? ' checked' : '') + '><span>Filed' + (reg && reg.filed ? ' · ' + money(num(reg.fee) != null ? num(reg.fee) : 55) : '') + '</span></label></td></tr>';
+        }).join('') + '</tbody></table></div></div>';
+      return h;
+    }
+    function termRow(k, v) { return '<tr><th>' + k + '</th><td>' + v + '</td></tr>'; }
+    function myDocCellHTML(l, r, cs) {
+      var key = l.id + ':' + r.docId;
+      var isEditing = ui.editYearDocLink === key;
+      var isFocus = ui.focusDocLink === key && !cs.myDocUrl;
+      var h = '';
+      if (cs.myDocUrl) h += '<a href="' + esc(cs.myDocUrl) + '" target="_blank" rel="noopener"><strong>Open my copy ↗</strong></a> ';
+      else h += '<span class="muted">No link stored</span> ';
+      h += '<button class="btn small ghost" type="button" data-lease-doc-link-edit="' + key + '">' + (isEditing ? 'Close' : (cs.myDocUrl ? 'Edit link' : 'Add link')) + '</button>';
+      if (isEditing || isFocus) {
+        h += '<form class="mydoc-form' + (isFocus ? ' highlight' : '') + '" data-lease-doc-link-form="' + key + '"><input name="myDocUrl" type="url" placeholder="https://drive.google.com/… — your signed copy" value="' + esc(cs.myDocUrl || '') + '"' + (isFocus ? ' data-autofocus-link="1"' : '') + ' aria-label="My document link"><button class="btn small primary" type="submit">Save link</button>' + (cs.myDocUrl ? '<button class="btn small danger" type="button" data-lease-doc-link-clear="' + key + '">Clear</button>' : '') + '<span class="muted" style="flex-basis:100%">Optional — you can check the item off without a link. Use an http(s) URL.</span><span class="hint-err" data-link-err style="display:none;flex-basis:100%"></span></form>';
+      }
+      return h;
+    }
+    function leaseChecklistTableHTML(u, l) {
+      ensureStateShape();
+      var info = getLeaseDocRequirements(u, l);
+      var t = info.turnover;
+      var actionable = info.list.filter(function (r) { return r.status === 'required' || r.status === 'conditional'; });
+      var doneCount = actionable.filter(function (r) { return checkStateFor(l, r.docId).done; }).length;
+      var h = '<div class="rowline"><span class="pill blue">' + esc(t.label) + '</span>' +
+        (actionable.length ? '<span class="pill ' + (doneCount === actionable.length ? 'green' : 'amber') + '">' + doneCount + ' of ' + actionable.length + ' done</span>' : '<span class="pill green">No packet required</span>') + '</div>' +
+        '<p class="sub" style="margin:.35rem 0 .6rem">' + esc(t.reason) + ' Turnover is inferred by comparing this lease\u2019s tenant and dates with the previous lease for this unit; lead documents depend on whether the property is pre-1978. Two link types, kept separate: <span class="linktag official">Official source</span> is the blank city/state/EPA form; <span class="linktag mine">My document</span> is your own signed copy for this lease.</p>';
+      h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Document</th><th>Why required</th><th>Status</th><th>Date given</th><th>My document</th><th>Official source</th></tr></thead><tbody>' +
+        info.list.map(function (r) {
+          var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0] || { name: r.docId, url: '', urlLabel: '' };
+          var cs = checkStateFor(l, r.docId);
+          var key = l.id + ':' + r.docId;
+          if (r.status === 'not-required') {
+            return '<tr><td><strong>' + esc(doc.name) + '</strong></td><td class="sub">' + esc(r.reason) + '</td><td><span class="pill">Not required</span></td><td class="sub">—</td><td class="sub">—</td><td class="sub">' + (doc.url ? '<a href="' + esc(doc.url) + '" target="_blank" rel="noopener">' + esc(doc.urlLabel || 'Open official source') + '</a>' : '—') + '</td></tr>';
+          }
+          return '<tr><td><strong>' + esc(doc.name) + '</strong>' + (r.status === 'conditional' ? ' <span class="pill amber">If pre-1978</span>' : '') + '</td>' +
+            '<td class="sub">' + esc(r.reason) + '</td>' +
+            '<td><label class="check" style="padding:0"><input type="checkbox" data-lease-doc-check="' + key + '"' + (cs.done ? ' checked' : '') + ' aria-label="Check off ' + esc(doc.name) + ' for this lease"><span>' + (cs.done ? '<span class="pill green">Done</span>' : '<span class="pill amber">Outstanding</span>') + '</span></label></td>' +
+            '<td class="sub">' + (cs.givenDate ? fmtDate(cs.givenDate) : '—') + '</td>' +
+            '<td>' + myDocCellHTML(l, r, cs) + '</td>' +
+            '<td class="sub">' + (doc.url ? '<a href="' + esc(doc.url) + '" target="_blank" rel="noopener">' + esc(doc.urlLabel || 'Open official source') + '</a>' : 'No official form — landlord-drafted') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+      return h;
+    }
+    function leasePageHTML(l) {
+      var u = unitById(l.unitId);
+      if (!u) return '<div class="empty"><p>This lease\u2019s unit no longer exists.</p></div>';
+      var p = propById(u.propertyId);
+      var t = turnoverForLease(u.id, l);
+      var be = bankedEnd(l);
+      var coversToday = leaseCovers(l, todayISO());
+      var incParts = [];
+      if (num(l.incAip)) incParts.push('AIP ' + money(num(l.incAip)));
+      if (num(l.incNewTenancy)) incParts.push('new tenancy ' + money(num(l.incNewTenancy)));
+      if (num(l.incBanked)) incParts.push('banked used ' + money(num(l.incBanked)));
+      var overlap = leasesForUnit(u.id).some(function (o) { return o.id !== l.id && o.startDate && l.startDate && o.startDate <= (l.endDate || '9999-12-31') && l.startDate <= (o.endDate || '9999-12-31'); });
+      var h = crumbsHTML('lease', p, u, l);
+      h += '<div class="card"><div class="prop-head"><div class="grow">' +
+        '<h2 style="margin-bottom:.1rem">Lease — ' + fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + '</h2>' +
+        '<div class="sub">' + esc(p ? p.name : '') + ' · Unit ' + esc(u.label) + ' · ' + esc(l.tenant || 'Tenant not recorded') + '</div>' +
+        '<div style="margin-top:.4rem"><span class="pill blue">' + esc(t.label) + '</span> ' +
+        (leaseYear(l) ? '<span class="pill" title="Inferred from the lease start date — a lease has no year of its own">' + leaseYear(l) + ' lease</span> ' : '') +
+        (coversToday ? '<span class="pill green">Current lease</span> ' : '') +
+        (t.gapDays > 0 ? '<span class="pill amber">' + t.gapDays + '-day vacancy before this lease</span> ' : '') +
+        '<span class="pill ' + (l.rightsAck ? 'green' : 'amber') + '">' + (l.rightsAck ? 'Rights doc acknowledged' : 'Rights ack missing') + '</span></div>' +
+        '</div>' +
+        '<button class="btn small" type="button" data-lease-open-edit="' + l.id + '">' + (ui.leaseFormOpen && ui.editLeaseId === l.id ? 'Close editor' : 'Edit lease') + '</button>' +
+        '<button class="btn small danger" type="button" data-lease-del="' + l.id + '">Delete lease</button></div>' +
+        (overlap ? '<div class="alert amber" style="margin-top:.6rem"><p><span class="t">Overlapping leases.</span> This lease\u2019s dates overlap another lease for this unit — rent-on-a-date uses the later-starting lease. Fix the dates if that\u2019s not intended.</p></div>' : '') +
+        '<table class="terms" style="margin-top:.7rem"><tbody>' +
+        termRow('Tenant', esc(l.tenant || 'Tenant not recorded')) +
+        termRow('Lease dates', fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing (no end date)')) +
+        termRow('Term', esc(leaseDurationLabel(l))) +
+        termRow('Rent', '<span class="num">' + money(num(l.rent)) + '/mo</span>') +
+        termRow('Security deposit held', '<span class="num">' + money(num(l.deposit)) + '</span>' + (num(l.deposit) != null && num(l.rent) != null ? ' <span class="sub">(cap: one month\u2019s rent — ' + money(num(l.rent)) + ')</span>' : '')) +
+        termRow('Turnover', esc(t.label) + '<br><span class="sub">' + esc(t.reason) + '</span>') +
+        termRow('Increase at this lease', incParts.length ? incParts.join(' + ') : '—') +
+        termRow('Banked rent', 'Beginning <span class="num">' + money(num(l.bankedBegin)) + '</span> · earned <span class="num">' + money(num(l.bankedEarned)) + '</span> · used <span class="num">' + money(num(l.bankedUsed)) + '</span> · <strong>ending <span class="num">' + money(be) + '</span></strong>') +
+        termRow('Increase notice → effective', (l.noticeDate ? fmtDate(l.noticeDate) : '—') + ' → ' + (l.effectiveDate ? fmtDate(l.effectiveDate) : '—')) +
+        termRow('Rights acknowledgement', l.rightsAck ? 'On file' + (l.rightsAckDate ? ' · ' + fmtDate(l.rightsAckDate) : '') + ' <span class="sub">(keep the signed copy 3 years)</span>' : 'Not on file') +
+        (l.notes ? termRow('Notes', esc(l.notes)) : '') +
+        '</tbody></table>' +
+        (ui.leaseFormOpen && ui.editLeaseId === l.id ? leaseFormHTML(u, l) : '') +
+        '</div>';
+      /* rent schedule for the unit */
+      var sched = leasesForUnit(u.id);
+      h += '<div class="card"><h3>Rent schedule — Unit ' + esc(u.label) + '</h3>' +
+        '<p class="sub">Each lease is a step in this unit\u2019s rent history: the rent set when it began, and the change from the lease before it. Dated mid-lease adjustments belong on the lease where the increase took effect.</p>' +
+        '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>From</th><th>Tenant</th><th class="r">Rent /mo</th><th class="r">Change</th><th>Increase recorded</th></tr></thead><tbody>' +
+        sched.map(function (x, i) {
+          var prevRent = i > 0 ? num(sched[i - 1].rent) : null;
+          var chg = (prevRent != null && num(x.rent) != null) ? num(x.rent) - prevRent : null;
+          var parts = [];
+          if (num(x.incAip)) parts.push('AIP ' + money(num(x.incAip)));
+          if (num(x.incNewTenancy)) parts.push('new tenancy ' + money(num(x.incNewTenancy)));
+          if (num(x.incBanked)) parts.push('banked ' + money(num(x.incBanked)));
+          return '<tr' + (x.id === l.id ? ' style="background:var(--brand-soft)"' : ' class="clickable" data-goto-lease="' + x.id + '"') + '><td class="num" style="white-space:nowrap">' + fmtDate(x.startDate) + (x.id === l.id ? ' <span class="pill green">This lease</span>' : '') + '</td>' +
+            '<td>' + esc(x.tenant || 'Tenant not recorded') + '</td>' +
+            '<td class="r num">' + money(num(x.rent)) + '</td>' +
+            '<td class="r num">' + (chg == null ? '—' : (chg > 0 ? '+' + money(chg) : money(chg))) + '</td>' +
+            '<td class="sub">' + (parts.length ? parts.join(' + ') : '—') + '</td></tr>';
+        }).join('') + '</tbody></table></div></div>';
+      /* document checklist as a table */
+      h += '<div class="card"><h3>Document checklist — this lease signing' + (leaseYear(l) ? ' · ' + leaseYear(l) : '') + '</h3>' + leaseChecklistTableHTML(u, l) + '</div>';
+      return h;
+    }
+    function wireNav(el) {
+      $$('[data-nav-root]', el).forEach(function (b) { b.addEventListener('click', function () { ui.propId = null; ui.unitId = null; ui.leaseDetailId = null; ui.editLeaseId = null; ui.leaseFormOpen = false; renderUnits(); }); });
+      $$('[data-nav-prop]', el).forEach(function (b) { b.addEventListener('click', function () { ui.propId = b.getAttribute('data-nav-prop'); ui.unitId = null; ui.leaseDetailId = null; ui.editLeaseId = null; ui.leaseFormOpen = false; renderUnits(); }); });
+      $$('[data-nav-unit]', el).forEach(function (b) { b.addEventListener('click', function () { ui.unitId = b.getAttribute('data-nav-unit'); ui.leaseDetailId = null; ui.editLeaseId = null; ui.leaseFormOpen = false; renderUnits(); }); });
+      $$('[data-nav-back]', el).forEach(function (b) { b.addEventListener('click', function () {
+        if (ui.leaseDetailId) { ui.leaseDetailId = null; ui.editLeaseId = null; ui.leaseFormOpen = false; }
+        else if (ui.unitId) ui.unitId = null;
+        else if (ui.propId) ui.propId = null;
+        renderUnits();
+      }); });
+      $$('[data-goto-unit]', el).forEach(function (n) { n.addEventListener('click', function () {
+        var id = n.getAttribute('data-goto-unit'); var u = unitById(id); if (!u) return;
+        ui.unitId = id; ui.propId = u.propertyId; ui.leaseDetailId = null; ui.editLeaseId = null; ui.leaseFormOpen = false; renderUnits();
+      }); });
+      $$('[data-goto-lease]', el).forEach(function (n) { n.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('a,button,input,select,form,label')) return;
+        var id = n.getAttribute('data-goto-lease'); var l = leaseById(id); if (!l) return;
+        ui.leaseDetailId = id; ui.unitId = l.unitId; var u = unitById(l.unitId); if (u) ui.propId = u.propertyId;
+        ui.editLeaseId = null; ui.leaseFormOpen = false; renderUnits(); window.scrollTo(0, 0);
+      }); });
+      $$('[data-lease-open-edit]', el).forEach(function (b) { b.addEventListener('click', function () {
+        var id = b.getAttribute('data-lease-open-edit');
+        if (ui.editLeaseId === id && ui.leaseFormOpen) { ui.editLeaseId = null; ui.leaseFormOpen = false; } else { ui.editLeaseId = id; ui.leaseFormOpen = true; }
+        renderUnits();
+      }); });
+    }
     function renderUnits() {
+      ensureStateShape();
+      var el = $('#view-units');
+      if (ui.leaseDetailId && !leaseById(ui.leaseDetailId)) ui.leaseDetailId = null;
+      if (ui.unitId && !unitById(ui.unitId)) { ui.unitId = null; ui.leaseDetailId = null; }
+      if (ui.propId && !propById(ui.propId)) ui.propId = null;
+      if (ui.leaseDetailId) {
+        var ll = leaseById(ui.leaseDetailId);
+        ui.unitId = ll.unitId;
+        var uu = unitById(ll.unitId); if (uu) ui.propId = uu.propertyId;
+      } else if (ui.unitId) {
+        var u2 = unitById(ui.unitId); if (u2) ui.propId = u2.propertyId;
+      }
+      var h;
+      if (ui.leaseDetailId) h = leasePageHTML(leaseById(ui.leaseDetailId));
+      else if (ui.unitId) h = unitPageHTML(unitById(ui.unitId));
+      else if (ui.propId) h = propertyPageHTML(propById(ui.propId));
+      else h = propertiesPageHTML();
+      el.innerHTML = h;
+      wireUnits(el);
+      wireNav(el);
+    }
+    function renderUnitsLegacy() {
       var el = $('#view-units');
       var h = '';
 
@@ -1269,6 +2004,12 @@
     }
 
     function renderDocs() {
+      renderDocsCore();
+      var elDc = $('#view-docs');
+      elDc.insertAdjacentHTML('afterbegin', docRegisterHTML());
+      wireRegister(elDc);
+    }
+    function renderDocsCore() {
       ensureStateShape();
       var el = $('#view-docs');
       var h = '';
@@ -1285,7 +2026,7 @@
         '</div>' +
         '<p class="sub" style="margin-top:.6rem">Statute: <a href="' + esc(LINK.statute) + '" target="_blank" rel="noopener">Rent Control &amp; Tenant Protections, Ch. 6 Art. XII–XIII (§§6-230–6-263), Nov 2022 amendment (city-hosted)</a> · <a href="' + esc(LINK.housingSafety) + '" target="_blank" rel="noopener">Housing Safety &amp; Rent Control page</a> · Links last verified ' + fmtDate(VERIFIED_DEFAULT) + '.</p></div>';
 
-      h += '<p class="sub" style="margin:.2rem 0 1rem">For each document: who issues it, when it must be given, the acknowledgement you must keep, the source link, and a per-tenancy tracker. <strong>Per-lease checklists</strong> live on each lease (Units &amp; leases) — what is required for that signing is worked out from the inferred turnover: whether the tenant changed from the previous lease (new tenancy) or stayed on (renewal). Two link types, kept separate everywhere: <span class="linktag official">Official source</span> is the city/state/EPA form, and <span class="linktag mine">My document</span> is your own stored copy for that specific lease/tenancy (e.g. a Drive link to the signed form). Both are stored in your JSON file.</p>';
+      h += '<p class="sub" style="margin:.2rem 0 1rem">For each document: who issues it, when it must be given, the acknowledgement you must keep, the source link, and a per-tenancy tracker. <strong>Per-lease checklists</strong> live on each lease page (Properties → unit → lease) — what is required for that signing is worked out from the inferred turnover: whether the tenant changed from the previous lease (new tenancy) or stayed on (renewal). Two link types, kept separate everywhere: <span class="linktag official">Official source</span> is the city/state/EPA form, and <span class="linktag mine">My document</span> is your own stored copy for that specific lease/tenancy (e.g. a Drive link to the signed form). Both are stored in your JSON file.</p>';
 
       state.docs.forEach(function (d) { h += docCardHTML(d); });
       el.innerHTML = h;
@@ -1483,7 +2224,7 @@
       var aipPctVal = aipFor(calc.year);
       var msgs = [];
       if (rent == null || rent <= 0) { out.innerHTML = '<div class="result-box"><p class="sub" style="margin:0">Enter the current rent to run the calculation.</p></div>'; paintNotice(); paintTerm(); return; }
-      if (aipPctVal == null) msgs.push({ cls: 'amber', t: 'No AIP on file for ' + calc.year + '.', b: 'Add it in the AIP table on the Overview tab before relying on this math.' });
+      if (aipPctVal == null) msgs.push({ cls: 'amber', t: 'No AIP on file for ' + calc.year + '.', b: 'Add it in the AIP table on the Rent Roll tab before relying on this math.' });
       var aipAmt = aipPctVal == null ? 0 : rent * aipPctVal / 100;
       var ntAmt = 0;
       if (calc.newTenancy) {
@@ -1552,6 +2293,12 @@
     /* ================= compliance ================= */
     ui.editDocId = null;
     function renderCompliance() {
+      renderComplianceCore();
+      var elCp = $('#view-compliance');
+      elCp.insertAdjacentHTML('afterbegin', closeJournalHTML());
+      wireCloseJournal(elCp);
+    }
+    function renderComplianceCore() {
       ensureStateShape();
       var el = $('#view-compliance');
       var cy = new Date().getFullYear();
@@ -1577,7 +2324,7 @@
       /* registration readiness */
       h += '<div class="card"><h2>' + cy + ' registration readiness</h2>' +
         '<p class="sub">Every unit must be registered with the city every year — <strong>$55/unit</strong>, due <strong>Dec 31</strong>. The registration record must include each item below (§6-151(c)); this derives each one from the lease covering ' + cy + ' and the unit\u2019s derived annual view — there is no separate year record to fill in.</p>';
-      if (!state.units.length) h += '<div class="empty"><p>No units yet — add units under "Units &amp; leases".</p></div>';
+      if (!state.units.length) h += '<div class="empty"><p>No units yet — add units under Properties.</p></div>';
       state.units.forEach(function (u) {
         var p = propById(u.propertyId);
         var cur = leaseOverlappingYear(u.id, cy);
@@ -1630,7 +2377,7 @@
         ['Base Rent', '§6-233', '<p><strong>Base Rent is the rent charged on June 1, 2020</strong>, and the landlord must be able to prove it at registration. For a unit first rented after that date, Base Rent is the first tenant\u2019s rent. A unit removed from the rental market and later returned goes back on at its <strong>Banked Rent</strong>; the base resets only after the unit has been out of the market for <strong>60 or more months</strong>.</p><p>Major renovation or reconfiguration: charge no more than Banked Rent, or apply to the Rent Board for a new Base Rent — if granted, the banked rent is forfeited. On consolidation, the new unit\u2019s ceiling is the larger unit\u2019s Banked Rent plus the percentage increase in square footage.</p>'],
         ['Flagged: new Base Rent after voluntary termination', '§6-233(c) — verify', '<p>The Nov 2022 amendment\u2019s §6-233(c) text says that after a <em>voluntary</em> termination a landlord "may establish a new Base Rent at their discretion." That reads against the 5% new-tenancy limit in §6-234(b)(2), which city summaries still present as the operative rule.</p><p><strong>This app applies the 5% rule.</strong> Verify §6-233(c) with Portland Housing Safety before relying on it for any unit.</p>'],
         ['Allowable increases & the 10% cap', '§6-234', '<p>Rent may be raised <strong>once per 12 months</strong>, and the total of all components may never exceed <strong>10%</strong> in that period. Any allowable amount above the cap is not lost — it must be <strong>banked</strong>. The components are: the AIP, the new-tenancy 5% (when available), and previously banked rent. Extra increases are available only through a Rent Board fair-return application.</p><p>A landlord who is not in substantial compliance with the ordinance may not demand, accept, or retain <em>any</em> increase.</p>'],
-        ['Allowable Increase Percentage (AIP)', '§6-234(b)(1)', '<p>The AIP is <strong>70% of the change in the Greater Boston CPI-U</strong> (the Nov 2022 amendment cut it from 100% of CPI and eliminated the old tax-rate adjustment). The city publishes it each <strong>September 1</strong> for the following year. History: 2022 — 4.3% · 2023 — 7.0% · 2024 — 2.0% · 2025 — 2.5% · 2026 — 2.2% · 2027 — 2.6%. The editable table lives on the Overview tab.</p>'],
+        ['Allowable Increase Percentage (AIP)', '§6-234(b)(1)', '<p>The AIP is <strong>70% of the change in the Greater Boston CPI-U</strong> (the Nov 2022 amendment cut it from 100% of CPI and eliminated the old tax-rate adjustment). The city publishes it each <strong>September 1</strong> for the following year. History: 2022 — 4.3% · 2023 — 7.0% · 2024 — 2.0% · 2025 — 2.5% · 2026 — 2.2% · 2027 — 2.6%. The editable table lives on the Rent Roll tab.</p>'],
         ['New tenancy increase', '§6-234(b)(2)', '<p>On a change of tenancy the rent may rise by an additional <strong>5% of Base Rent</strong> — only if the prior tenant left <strong>voluntarily</strong>: no coercion, and no notice to quit or FED (eviction) action served. At most once per 12 months, and still inside the 10% cap.</p>'],
         ['Banked rent', '§§6-234 / 6-235', '<p>Allowable increases you don\u2019t take are <strong>banked in dollars</strong>. Banked rent <strong>does not expire</strong>, carries across years, and must be <strong>reported at each annual registration</strong>. In this app the banked figures ride on the lease where each increase took effect — beginning balance, earned, used, and ending balance per lease — so the figure is auditable back to the 2020 base, and each year\u2019s registration figure is derived from the leases in the unit\u2019s annual view.</p>'],
         ['Rent Board fair return', '§6-234', '<p>An increase beyond the formula requires a Rent Board application, decided <strong>only</strong> under the Maintenance of Net Operating Income (MNOI) method — market-rent and capital-improvement methods are not permitted. The landlord bears the burden of proof. Tenants may appeal an increase to the Rent Board, and tenant unions may file collectively.</p>'],
