@@ -5,7 +5,8 @@
 <meta name="robots" content="noindex,nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%231d6b38' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 13.5 16 4.5l10.5 9'/%3E%3Cpath d='M8.5 11.8V26a1.5 1.5 0 0 0 1.5 1.5h12A1.5 1.5 0 0 0 23.5 26V11.8'/%3E%3Ccircle cx='16' cy='15.8' r='2.7'/%3E%3Cpath d='M16 18.5v5'/%3E%3Cpath d='M16 21.6h2.8'/%3E%3C/svg%3E" />
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%23e2efe5' stroke='%231d6b38' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='32' height='32' fill='%23e2efe5' stroke='none'/%3E%3Cpath d='M5.5 13.5 16 4.5l10.5 9' fill='none'/%3E%3Cpath d='M8.5 11.8V26a1.5 1.5 0 0 0 1.5 1.5h12A1.5 1.5 0 0 0 23.5 26V11.8' fill='none'/%3E%3Ccircle cx='16' cy='15.8' r='2.7' fill='none'/%3E%3Cpath d='M16 18.5v5'/%3E%3Cpath d='M16 21.6h2.8'/%3E%3C/svg%3E" />
     <title>Portland ME Rentals Manager</title>
     <style>
       :root {
@@ -96,6 +97,16 @@
       .toolbar-in {
         max-width: 1180px; margin: 0 auto; padding: .55rem 1rem;
         display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+      }
+      .brand { display: flex; align-items: center; gap: .55rem; color: var(--brand); flex: none; }
+      .brand .brand-mark { display: block; flex: none; }
+      .brand .wordmark {
+        font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+        font-weight: 700; font-size: 1.08rem; line-height: 1.15; color: var(--ink); white-space: nowrap;
+      }
+      @media (max-width: 720px) {
+        .brand .wordmark { display: none; }
+        .filechip .fname { max-width: 34vw; }
       }
       .filechip {
         display: flex; align-items: center; gap: .5rem; min-width: 0;
@@ -270,6 +281,10 @@
   <body>
     <div class="toolbar">
       <div class="toolbar-in">
+        <div class="brand">
+          <svg class="brand-mark" width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 13.5 16 4.5l10.5 9"/><path d="M8.5 11.8V26a1.5 1.5 0 0 0 1.5 1.5h12A1.5 1.5 0 0 0 23.5 26V11.8"/><circle cx="16" cy="15.8" r="2.7"/><path d="M16 18.5v5"/><path d="M16 21.6h2.8"/></svg>
+          <span class="wordmark">Portland ME Rentals Manager</span>
+        </div>
         <div class="filechip">
           <span class="dot clean" id="dirtyDot" title="File status"></span>
           <span class="fname" id="fileName">Untitled rentals file</span>
@@ -286,7 +301,7 @@
       </div>
       <nav class="tabs" role="tablist" aria-label="Sections">
         <button class="tab" role="tab" data-tab="overview" aria-selected="true" type="button">Overview</button>
-        <button class="tab" role="tab" data-tab="units" aria-selected="false" type="button">Units &amp; year history</button>
+        <button class="tab" role="tab" data-tab="units" aria-selected="false" type="button">Units &amp; leases</button>
         <button class="tab" role="tab" data-tab="calc" aria-selected="false" type="button">Rent calculator</button>
         <button class="tab" role="tab" data-tab="compliance" aria-selected="false" type="button">Compliance</button>
         <button class="tab" role="tab" data-tab="docs" aria-selected="false" type="button">Documents &amp; sources</button>
@@ -367,7 +382,7 @@
 
     /* ================= state ================= */
     var FILE_FORMAT = 'portland-rentals-manager';
-    var FILE_VERSION = 1;
+    var FILE_VERSION = 2;
 
     function defaultProperty() {
       return { id: uid(), name: 'Property #1', address: '', city: 'Portland', state: 'ME', zip: '',
@@ -385,6 +400,8 @@
         landlord: '',
         properties: [ defaultProperty() ],
         units: [],
+        leases: [],
+        registrations: [],
         years: [],
         tasks: [
           { id: uid(), title: 'Give tenants the updated lease + Rental Housing Rights document, and file the signed acknowledgement', due: '2026-11-30', propertyName: 'Property #1', done: false, notes: 'Rights-document acknowledgement must be kept for 3 years (§6-238).' },
@@ -401,12 +418,13 @@
     var ui = {
       tab: 'overview',
       unitId: null,          // selected unit in Units view
-      editYearId: null,      // year record being edited (null = adding new when form open)
-      yearFormOpen: false,
+      editLeaseId: null,     // lease being edited (null = adding new when form open)
+      leaseFormOpen: false,
+      lookupDate: null,      // date for the "rent on a date" lookup (defaults to today)
+      editYearDocLink: null,
       editUnitId: null,
       editPropId: null,
       fileName: null,
-      editYearDocLink: null,
       focusDocLink: null,
       editDocRecLink: null,
       dirty: false,
@@ -431,25 +449,76 @@
     }
     function propById(id) { return state.properties.filter(function (p) { return p.id === id; })[0] || null; }
     function unitById(id) { return state.units.filter(function (u) { return u.id === id; })[0] || null; }
-    function yearsForUnit(unitId) {
-      return state.years.filter(function (y) { return y.unitId === unitId; })
-        .sort(function (a, b) { return b.year - a.year; });
+    /* ---- leases: the core tenancy model. A lease has a start and an end
+       date (end blank = ongoing / month-to-month). Rent on a date, current
+       tenant, turnover, vacancy gaps, and annual views are all DERIVED
+       from the lease sequence — never entered per calendar year. ---- */
+    function leasesForUnit(unitId) { /* ascending by start date */
+      return (state.leases || []).filter(function (l) { return l.unitId === unitId; })
+        .sort(function (a, b) { return (a.startDate || '9999') < (b.startDate || '9999') ? -1 : ((a.startDate || '9999') > (b.startDate || '9999') ? 1 : 0); });
     }
-    function latestYear(unitId) { var ys = yearsForUnit(unitId); return ys.length ? ys[0] : null; }
-    function bankedEnd(y) {
-      var b = num(y.bankedBegin), e = num(y.bankedEarned), u = num(y.bankedUsed);
+    function leasesDesc(unitId) { return leasesForUnit(unitId).slice().reverse(); }
+    function leaseById(id) { return (state.leases || []).filter(function (l) { return l.id === id; })[0] || null; }
+    function leaseCovers(l, iso) { return !!l.startDate && l.startDate <= iso && (!l.endDate || l.endDate >= iso); }
+    function leaseOnDate(unitId, iso) {
+      var hits = leasesForUnit(unitId).filter(function (l) { return leaseCovers(l, iso); });
+      return hits.length ? hits[hits.length - 1] : null;
+    }
+    function rentOnDate(unitId, iso) { var l = leaseOnDate(unitId, iso); return l ? num(l.rent) : null; }
+    function prevLease(unitId, lease) {
+      var ls = leasesForUnit(unitId); var idx = ls.indexOf(lease);
+      return idx > 0 ? ls[idx - 1] : null;
+    }
+    function daysBetween(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000); }
+    function normTenant(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+    /* Turnover is inferred: compare this lease's tenant with the previous
+       lease for the same unit, and measure any vacancy gap between them. */
+    function turnoverForLease(unitId, lease) {
+      var prev = prevLease(unitId, lease);
+      if (!prev) return { type: 'first', isNewTenant: true, gapDays: 0, label: 'First tenancy on record', reason: 'First lease recorded for this unit — treated as a start of tenancy, so the full signing packet applies.' };
+      var gap = (prev.endDate && lease.startDate) ? Math.max(0, daysBetween(prev.endDate, lease.startDate) - 1) : 0;
+      var gapNote = gap > 0 ? ' The unit sat vacant ' + gap + ' day' + (gap === 1 ? '' : 's') + ' between leases.' : '';
+      if (normTenant(lease.tenant) && normTenant(prev.tenant) && normTenant(lease.tenant) !== normTenant(prev.tenant)) {
+        return { type: 'new-tenancy', isNewTenant: true, gapDays: gap, label: 'New tenants — turnover', reason: 'Tenant changed from ' + prev.tenant + ' (lease ended ' + fmtDate(prev.endDate) + ') to ' + lease.tenant + '.' + gapNote + ' Full start-of-tenancy packet required.' };
+      }
+      if (normTenant(lease.tenant) && normTenant(prev.tenant) && normTenant(lease.tenant) === normTenant(prev.tenant)) {
+        return { type: 'renewal', isNewTenant: false, gapDays: gap, label: 'Renewal — same tenant', reason: 'Same tenant as the previous lease — this lease is a renewal / new term, so the signing packet is required again for the new lease.' + gapNote };
+      }
+      return { type: 'unknown', isNewTenant: true, gapDays: gap, label: 'Tenancy change (tenant name missing)', reason: 'A tenant name is missing on this or the previous lease, so turnover cannot be fully inferred — treated as a new tenancy for document purposes.' + gapNote };
+    }
+    function bankedEnd(l) {
+      var b = num(l.bankedBegin), e = num(l.bankedEarned), u = num(l.bankedUsed);
       if (b == null && e == null && u == null) return null;
       return (b || 0) + (e || 0) - (u || 0);
     }
+    function latestLease(unitId) { var ls = leasesForUnit(unitId); return ls.length ? ls[ls.length - 1] : null; }
+    function currentLease(unit) { return leaseOnDate(unit.id, todayISO()) || latestLease(unit.id); }
     function currentRent(unit) {
-      var ly = latestYear(unit.id);
-      if (ly && num(ly.rent) != null) return num(ly.rent);
-      return null;
+      var r = rentOnDate(unit.id, todayISO());
+      if (r != null) return r;
+      var ll = latestLease(unit.id); return ll ? num(ll.rent) : null;
     }
     function currentBanked(unit) {
-      var ly = latestYear(unit.id);
-      if (ly) { var be = bankedEnd(ly); if (be != null) return be; }
+      var ls = leasesDesc(unit.id);
+      for (var i = 0; i < ls.length; i++) { var be = bankedEnd(ls[i]); if (be != null) return be; }
       return null;
+    }
+    /* ---- annual registration records (derived years, stored filed state) ---- */
+    function regFor(unitId, year) {
+      return (state.registrations || []).filter(function (r) { return r.unitId === unitId && Number(r.year) === Number(year); })[0] || null;
+    }
+    function regFiled(unitId, year) { var r = regFor(unitId, year); return !!(r && r.filed); }
+    function yearsSpanned(unitId) { /* calendar years any lease touches, plus current year */
+      var set = {}; var cy = new Date().getFullYear(); set[cy] = true;
+      leasesForUnit(unitId).forEach(function (l) {
+        if (!l.startDate) return;
+        var a = Number(l.startDate.slice(0, 4)), b = l.endDate ? Number(l.endDate.slice(0, 4)) : cy;
+        for (var y = a; y <= b; y++) set[y] = true;
+      });
+      return Object.keys(set).map(Number).sort(function (a, b) { return b - a; });
+    }
+    function leaseOverlappingYear(unitId, year) {
+      return leasesForUnit(unitId).filter(function (l) { return leaseCovers(l, year + '-06-30') || leaseCovers(l, year + '-01-01') || leaseCovers(l, year + '-12-31') || (l.startDate && l.startDate.slice(0, 4) === String(year)); })[0] || null;
     }
 
     /* ================= toast & confirm ================= */
@@ -522,14 +591,16 @@
         var p = propById(u.propertyId);
         var where = (p ? p.name + ' · ' : '') + 'Unit ' + u.label;
         if (num(u.baseRent) == null) alerts.push({ cls: 'amber', t: where + ': no Base Rent recorded', b: 'Base Rent (rent charged June 1, 2020, or first rent for newer units) is required for the 5% new-tenancy calculation and must be provable at registration (§6-233).' });
-        var ly = latestYear(u.id);
-        if (ly && ly.year === cy && !ly.regFiled) alerts.push({ cls: 'amber', t: where + ': ' + cy + ' city registration not marked filed', b: 'Annual registration is due Dec 31, ' + cy + ' at $55/unit (§6-151(c)).' });
-        if (ly && ly.tenant && !ly.rightsAck) alerts.push({ cls: 'amber', t: where + ': no signed rights-document acknowledgement on record', b: 'The Rental Housing Rights document must be given at the start of tenancy and on any update, with the signed acknowledgement kept 3 years (§6-238).' });
+        if (leasesForUnit(u.id).length && !regFiled(u.id, cy)) alerts.push({ cls: 'amber', t: where + ': ' + cy + ' city registration not marked filed', b: 'Annual registration is due Dec 31, ' + cy + ' at $55/unit (§6-151(c)). Mark it filed in the unit\u2019s derived annual view.' });
+        var cl = leaseOnDate(u.id, todayISO());
+        if (cl && cl.tenant && !cl.rightsAck) alerts.push({ cls: 'amber', t: where + ': no signed rights-document acknowledgement for the current lease', b: 'The Rental Housing Rights document must be given at the start of tenancy and on any update, with the signed acknowledgement kept 3 years (§6-238).' });
+        if (cl && cl.endDate) { var ed = daysUntil(cl.endDate); if (ed != null && ed >= 0 && ed <= 45) alerts.push({ cls: 'amber', t: where + ': lease ends ' + fmtDate(cl.endDate), b: 'This lease ends in ' + ed + ' day' + (ed === 1 ? '' : 's') + '. Add the renewal or the next tenancy\u2019s lease when it is signed — turnover will be inferred from the tenant name.' }); }
+        if (!cl && latestLease(u.id)) alerts.push({ cls: 'amber', t: where + ': vacant today', b: 'No lease covers today\u2019s date. If a tenancy is running, add its lease; rent-on-a-date reads vacant until you do.' });
       });
 
       var totalRent = 0, rentCount = 0, totalBanked = 0, bankedCount = 0;
       state.units.forEach(function (u) {
-        var r = currentRent(u); if (r != null) { totalRent += r; rentCount++; }
+        var r = rentOnDate(u.id, todayISO()); if (r != null) { totalRent += r; rentCount++; }
         var b = currentBanked(u); if (b != null) { totalBanked += b; bankedCount++; }
       });
 
@@ -546,9 +617,9 @@
 
       h += '<div class="grid c4">' +
         '<div class="stat"><div class="k">Properties</div><div class="v num">' + state.properties.length + '</div><div class="n">' + esc(state.properties.map(function (p) { return p.name; }).join(', ') || '—') + '</div></div>' +
-        '<div class="stat"><div class="k">Units tracked</div><div class="v num">' + state.units.length + '</div><div class="n">' + state.years.length + ' year records on file</div></div>' +
-        '<div class="stat"><div class="k">Current monthly rent</div><div class="v num">' + (rentCount ? money0(totalRent) : '—') + '</div><div class="n">' + (rentCount ? 'Latest recorded rent, ' + rentCount + ' unit' + (rentCount === 1 ? '' : 's') : 'Add year records to total rents') + '</div></div>' +
-        '<div class="stat"><div class="k">Banked rent available</div><div class="v num">' + (bankedCount ? money0(totalBanked) : '—') + '</div><div class="n">' + (bankedCount ? 'Unused allowable increases — they do not expire' : 'Banked balances appear from year records') + '</div></div>' +
+        '<div class="stat"><div class="k">Units tracked</div><div class="v num">' + state.units.length + '</div><div class="n">' + (state.leases || []).length + ' leases on file</div></div>' +
+        '<div class="stat"><div class="k">Current monthly rent</div><div class="v num">' + (rentCount ? money0(totalRent) : '—') + '</div><div class="n">' + (rentCount ? 'Rent in force today, from the leases covering today — ' + rentCount + ' unit' + (rentCount === 1 ? '' : 's') : 'Add leases to total rents') + '</div></div>' +
+        '<div class="stat"><div class="k">Banked rent available</div><div class="v num">' + (bankedCount ? money0(totalBanked) : '—') + '</div><div class="n">' + (bankedCount ? 'Unused allowable increases — they do not expire' : 'Banked balances appear from leases') + '</div></div>' +
       '</div>';
 
       h += '<div class="grid c2" style="margin-top:1rem">';
@@ -583,7 +654,7 @@
       state.properties.forEach(function (p) {
         var units = state.units.filter(function (u) { return u.propertyId === p.id; });
         var regDue = 0;
-        units.forEach(function (u) { var ly = latestYear(u.id); if (!ly || ly.year !== cy || !ly.regFiled) regDue++; });
+        units.forEach(function (u) { if (leasesForUnit(u.id).length && !regFiled(u.id, cy)) regDue++; });
         h += '<div class="prop-head" style="padding:.55rem 0;border-bottom:1px solid var(--line)">' +
           '<div class="grow"><div style="font-weight:700;font-size:1.05rem">' + esc(p.name) + '</div>' +
           '<div class="sub">' + esc([p.address, p.city, p.state, p.zip].filter(Boolean).join(', ')) + '</div></div>' +
@@ -613,7 +684,7 @@
       $$('[data-goto]', el).forEach(function (b) { b.addEventListener('click', function () { switchTab(b.getAttribute('data-goto')); }); });
     }
 
-    /* ================= units & year history ================= */
+    /* ================= units & leases ================= */
     function exemptOptions(sel) {
       var opts = [
         ['', 'Covered by rent control'],
@@ -663,9 +734,11 @@
         h += '<div class="unit-list">';
         if (!units.length) h += '<span class="sub">No units added yet — unit count is yours to enter; nothing here is pre-filled.</span>';
         units.forEach(function (u) {
-          var ly = latestYear(u.id);
+          var cl = leaseOnDate(u.id, todayISO());
+          var ll = latestLease(u.id);
+          var chipTxt = cl ? ('Now: ' + esc(cl.tenant || 'tenant not recorded') + ' · ' + money(num(cl.rent)) + '/mo') : (ll ? ('Vacant now · last rent ' + money(num(ll.rent)) + '/mo') : 'no leases yet');
           h += '<button class="unit-chip" type="button" data-unit-sel="' + u.id + '" aria-pressed="' + (ui.unitId === u.id) + '">Unit ' + esc(u.label) +
-            '<small>' + (ly ? esc(ly.year) + ' rent ' + money(num(ly.rent)) + '/mo' : 'no year records yet') + (u.exempt ? ' · exempt' : '') + '</small></button>';
+            '<small>' + chipTxt + (u.exempt ? ' · exempt' : '') + '</small></button>';
         });
         h += '</div>';
 
@@ -693,19 +766,43 @@
         '<div><label>Year built</label><input name="yearBuilt" type="number" min="1600" max="2100"></div>' +
         '</div><div class="form-actions"><button class="btn primary" type="submit">Add property</button></div></form></div>';
 
+      /* rent-on-a-date lookup across all units */
+      if (state.units.length) {
+        var ld = ui.lookupDate || todayISO();
+        h += '<div class="card"><h2>Rent on a date</h2><p class="sub">Pick any date — past, today, or future — and the app works out each unit\u2019s tenant and rent from the lease that covers that date. A date no lease covers shows as vacant. This is how rent is answered now: from leases, not from a year someone typed in.</p>' +
+          '<div class="rowline"><label style="margin:0">Date <input type="date" id="lookupDate" value="' + esc(ld) + '" style="width:auto"></label>' +
+          '<button class="btn small" type="button" id="lookupToday">Today</button></div>' +
+          '<div class="tablewrap" style="margin-top:.7rem"><table class="ledger"><thead><tr><th>Unit</th><th>On ' + fmtDate(ld) + '</th><th class="r">Rent</th><th>Lease</th></tr></thead><tbody>' +
+          state.units.map(function (un) {
+            var pr = propById(un.propertyId);
+            var l = leaseOnDate(un.id, ld);
+            return '<tr><td><strong>' + esc((pr ? pr.name + ' · ' : '') + 'Unit ' + un.label) + '</strong></td>' +
+              (l ? '<td>' + esc(l.tenant || 'Tenant not recorded') + '</td><td class="r num">' + money(num(l.rent)) + '/mo</td><td class="sub">' + fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + '</td>'
+                  : '<td colspan="3"><span class="pill amber">Vacant / no lease covers this date</span></td>') + '</tr>';
+          }).join('') + '</tbody></table></div></div>';
+      }
+
       /* selected unit detail */
       var u = ui.unitId ? unitById(ui.unitId) : null;
       if (u) h += unitDetailHTML(u);
-      else if (state.units.length) h += '<div class="empty"><p>Pick a unit above to see and edit its details and year-by-year history.</p></div>';
+      else if (state.units.length) h += '<div class="empty"><p>Pick a unit above to see and edit its details, leases, and derived annual view.</p></div>';
 
       el.innerHTML = h;
       wireUnits(el);
     }
 
+    function leaseDurationLabel(l) {
+      if (!l.startDate) return 'Dates not recorded';
+      if (!l.endDate) return 'Ongoing (no end date)';
+      var days = daysBetween(l.startDate, l.endDate) + 1;
+      var months = monthsBetween(l.startDate, addDays(l.endDate, 1));
+      return (months >= 1 ? months + ' month' + (months === 1 ? '' : 's') + ' · ' : '') + days + ' days';
+    }
     function unitDetailHTML(u) {
       var p = propById(u.propertyId);
-      var ys = yearsForUnit(u.id);
-      var ly = ys.length ? ys[0] : null;
+      var ls = leasesDesc(u.id);
+      var cl = leaseOnDate(u.id, todayISO());
+      var cur = cl || (ls.length ? ls[0] : null);
       var h = '<div class="card" id="unitDetail"><div class="prop-head"><div class="grow">' +
         '<h2 style="margin-bottom:.1rem">' + esc(p ? p.name : '') + ' — Unit ' + esc(u.label) + '</h2>' +
         '<div class="sub">' +
@@ -716,15 +813,15 @@
         '<button class="btn small" type="button" data-unit-edit="' + u.id + '">' + (ui.editUnitId === u.id ? 'Close editor' : 'Edit unit') + '</button>' +
         '<button class="btn small danger" type="button" data-unit-del="' + u.id + '">Delete unit</button></div>';
 
-      if (ly) {
-        var be = bankedEnd(ly);
+      if (cur) {
+        var bk = currentBanked(u);
         h += '<div class="grid c3" style="margin-top:.8rem">' +
-          '<div class="stat"><div class="k">Latest rent (' + ly.year + ')</div><div class="v num">' + money(num(ly.rent)) + '</div><div class="n">per month</div></div>' +
-          '<div class="stat"><div class="k">Banked rent balance</div><div class="v num">' + (be != null ? money(be) : '—') + '</div><div class="n">End of ' + ly.year + ' · does not expire</div></div>' +
-          '<div class="stat"><div class="k">Deposit held</div><div class="v num">' + money(num(ly.deposit)) + '</div><div class="n">Cap: one month\u2019s rent (' + money(num(ly.rent)) + ')</div></div>' +
+          '<div class="stat"><div class="k">' + (cl ? 'Rent today' : 'Most recent rent') + '</div><div class="v num">' + money(num(cur.rent)) + '</div><div class="n">' + (cl ? esc(cur.tenant || 'Tenant not recorded') + ' · lease to ' + (cur.endDate ? fmtDate(cur.endDate) : 'ongoing') : 'No lease covers today — unit reads as vacant') + '</div></div>' +
+          '<div class="stat"><div class="k">Banked rent balance</div><div class="v num">' + (bk != null ? money(bk) : '—') + '</div><div class="n">From the latest lease with banked figures · does not expire</div></div>' +
+          '<div class="stat"><div class="k">Deposit held</div><div class="v num">' + money(num(cur.deposit)) + '</div><div class="n">Cap: one month\u2019s rent (' + money(num(cur.rent)) + ')</div></div>' +
         '</div>';
-        if (num(ly.deposit) != null && num(ly.rent) != null && num(ly.deposit) > num(ly.rent)) {
-          h += '<div class="alert red" style="margin-top:.8rem"><p><span class="t">Deposit exceeds the statutory cap.</span> Security deposits are capped at one month\u2019s rent — ' + money(num(ly.rent)) + ' at the ' + ly.year + ' rent — and no application fee may be charged.</p></div>';
+        if (num(cur.deposit) != null && num(cur.rent) != null && num(cur.deposit) > num(cur.rent)) {
+          h += '<div class="alert red" style="margin-top:.8rem"><p><span class="t">Deposit exceeds the statutory cap.</span> Security deposits are capped at one month\u2019s rent — ' + money(num(cur.rent)) + ' at the current lease rent — and no application fee may be charged.</p></div>';
         }
       }
 
@@ -741,15 +838,32 @@
           '</div><div class="form-actions"><button class="btn primary" type="submit">Save unit</button></div></form>';
       }
 
-      h += '<hr class="divider"><h3>Year-by-year history</h3>' +
-        '<p class="sub">One record per unit per year — this is the audit trail behind the banked-rent math and each year\u2019s city registration. Banked end = banked beginning + earned − used. Each year record also carries its own <strong>document checklist</strong>: set the lease event (new tenants, renewal, or no turnover) and lease start date on the record, and the checklist shows only the documents required that year — check each off and, if you have it, store a “My document” link to your signed copy for that year.</p>';
+      h += '<hr class="divider"><h3>Leases</h3>' +
+        '<p class="sub">Add each lease with its real <strong>start and end dates</strong> — a lease can be six months, a year, or anything else; leave the end date blank for an ongoing / month-to-month tenancy. The app infers the rest from the sequence: <strong>tenant turnover</strong> (tenant name changes between leases), <strong>renewals</strong> (same tenant, new lease), <strong>vacancy gaps</strong> (days between one lease\u2019s end and the next start), and <strong>rent on any date</strong>. Each lease carries its own <strong>document checklist</strong> for its signing — check items off and store a “My document” link to your signed copy. Banked rent rides on the lease where the increase took effect: banked end = beginning + earned − used.</p>';
 
-      if (!ys.length) h += '<div class="empty"><p>No year records for this unit yet. Add the earliest year you have (2020 base year onward) and work forward — each year\u2019s banked beginning should match the prior year\u2019s banked end.</p></div>';
+      if (!ls.length) h += '<div class="empty"><p>No leases for this unit yet. Add the earliest lease you have and work forward — each new lease\u2019s banked beginning pre-fills from the previous lease\u2019s banked end.</p></div>';
 
-      ys.forEach(function (y) { h += yearCardHTML(y, u); });
+      ls.forEach(function (l) { h += leaseCardHTML(l, u); });
 
-      h += '<div style="margin-top:.9rem"><button class="btn" type="button" data-year-new="' + u.id + '">' + (ui.yearFormOpen && !ui.editYearId ? 'Close form' : '+ Add a year record') + '</button></div>';
-      if (ui.yearFormOpen) h += yearFormHTML(u, ui.editYearId ? state.years.filter(function (x) { return x.id === ui.editYearId; })[0] : null);
+      h += '<div style="margin-top:.9rem"><button class="btn" type="button" data-lease-new="' + u.id + '">' + (ui.leaseFormOpen && !ui.editLeaseId ? 'Close form' : '+ Add a lease') + '</button></div>';
+      if (ui.leaseFormOpen) h += leaseFormHTML(u, ui.editLeaseId ? leaseById(ui.editLeaseId) : null);
+
+      /* derived annual view */
+      h += '<hr class="divider"><h3>Annual view — derived from the leases</h3>' +
+        '<p class="sub">Calendar-year facts the city actually asks for, worked out from the leases above — nothing here is typed in per year. AIP is the published figure for that year; registration is due Dec 31 each year at $55/unit (§6-151(c)) — mark it filed here.</p>';
+      var spanned = yearsSpanned(u.id);
+      h += '<div class="tablewrap"><table class="ledger"><thead><tr><th>Year</th><th>Tenant / rent in that year</th><th class="r">AIP</th><th>Turnover in year</th><th>Registration</th></tr></thead><tbody>' +
+        spanned.map(function (yr) {
+          var l = leaseOverlappingYear(u.id, yr);
+          var starts = leasesForUnit(u.id).filter(function (x) { return x.startDate && x.startDate.slice(0, 4) === String(yr); });
+          var turnTxt = starts.length ? starts.map(function (x) { return esc(turnoverForLease(u.id, x).label); }).join('; ') : '—';
+          var reg = regFor(u.id, yr);
+          return '<tr><td class="num"><strong>' + yr + '</strong></td>' +
+            '<td>' + (l ? esc(l.tenant || 'Tenant not recorded') + ' · ' + money(num(l.rent)) + '/mo' : '<span class="muted">Vacant all year</span>') + '</td>' +
+            '<td class="r num">' + pct(aipFor(yr)) + '</td>' +
+            '<td class="sub">' + turnTxt + '</td>' +
+            '<td><label class="check" style="padding:0"><input type="checkbox" data-reg-toggle="' + u.id + ':' + yr + '"' + (reg && reg.filed ? ' checked' : '') + '><span>Filed' + (reg && reg.filed ? ' · ' + money(num(reg.fee) != null ? num(reg.fee) : 55) : '') + '</span></label></td></tr>';
+        }).join('') + '</tbody></table></div>';
       h += '</div>';
       return h;
     }
@@ -758,113 +872,117 @@
       return map[v] || v;
     }
 
-    function yearChecklistHTML(u, y) {
+    function leaseChecklistHTML(u, l) {
       if (!u) return '';
       ensureStateShape();
-      var info = getYearDocRequirements(u, y);
+      var info = getLeaseDocRequirements(u, l);
       var t = info.turnover;
       var actionable = info.list.filter(function (r) { return r.status === 'required' || r.status === 'conditional'; });
       var notReq = info.list.filter(function (r) { return r.status === 'not-required'; });
-      var doneCount = actionable.filter(function (r) { return checkStateFor(y, r.docId).done; }).length;
-      var h = '<div style="margin-top:.85rem;border-top:1px solid var(--line);padding-top:.75rem"><div class="rowline"><h3 style="font-size:.98rem;margin:0">Documents needed in ' + y.year + '</h3>' +
-        '<span class="pill ' + (t.isTurnover ? 'blue' : '') + '">' + esc(t.label) + '</span>' +
+      var doneCount = actionable.filter(function (r) { return checkStateFor(l, r.docId).done; }).length;
+      var h = '<div style="margin-top:.85rem;border-top:1px solid var(--line);padding-top:.75rem"><div class="rowline"><h3 style="font-size:.98rem;margin:0">Documents for this lease signing</h3>' +
+        '<span class="pill blue">' + esc(t.label) + '</span>' +
         (actionable.length ? '<span class="pill ' + (doneCount === actionable.length ? 'green' : 'amber') + '">' + doneCount + ' of ' + actionable.length + ' done</span>' : '<span class="pill green">No packet required</span>') + '</div>' +
-        '<p class="sub" style="margin:.35rem 0 .6rem">' + esc(t.reason) + ' Required documents are worked out from the lease event / tenant change for this year' + (y.leaseStartDate ? ' (lease from ' + fmtDate(y.leaseStartDate) + ')' : '') + ' and, for lead documents, whether the property is pre-1978. Edit this year record to change the lease event.</p>';
-      if (!actionable.length) h += '<p class="sub">No tenant documents to check off this year. Keep the Rights document posted in a common area and file the annual registration.</p>';
+        '<p class="sub" style="margin:.35rem 0 .6rem">' + esc(t.reason) + ' Turnover is inferred by comparing this lease\u2019s tenant and dates with the previous lease for this unit; lead documents depend on whether the property is pre-1978.</p>';
       actionable.forEach(function (r) {
         var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0] || { name: r.docId, url: '', urlLabel: '' };
-        var cs = checkStateFor(y, r.docId);
-        var key = y.id + ':' + r.docId;
+        var cs = checkStateFor(l, r.docId);
+        var key = l.id + ':' + r.docId;
         var isEditing = ui.editYearDocLink === key;
         var isFocus = ui.focusDocLink === key;
-        h += '<div class="doccheck' + (cs.done ? ' done' : '') + (r.status === 'conditional' ? ' cond' : '') + '"><div class="dc-head"><input type="checkbox" data-year-doc-check="' + key + '"' + (cs.done ? ' checked' : '') + ' aria-label="Check off ' + esc(doc.name) + ' for ' + y.year + '"><div class="grow"><div style="font-weight:700">' + esc(doc.name) + (r.status === 'conditional' ? ' <span class="pill amber">If pre-1978</span>' : '') + '</div>' +
+        h += '<div class="doccheck' + (cs.done ? ' done' : '') + (r.status === 'conditional' ? ' cond' : '') + '"><div class="dc-head"><input type="checkbox" data-lease-doc-check="' + key + '"' + (cs.done ? ' checked' : '') + ' aria-label="Check off ' + esc(doc.name) + ' for this lease"><div class="grow"><div style="font-weight:700">' + esc(doc.name) + (r.status === 'conditional' ? ' <span class="pill amber">If pre-1978</span>' : '') + '</div>' +
           '<div class="sub">' + esc(r.reason) + '</div>' +
           '<div class="linkrow"><span class="linktag official">Official source</span>' + (doc.url ? '<a href="' + esc(doc.url) + '" target="_blank" rel="noopener">' + esc(doc.urlLabel || 'Open official source') + '</a>' : '<span class="muted">No official form — landlord-drafted / your own document</span>') + '</div>' +
-          myDocAreaHTML({ url: cs.myDocUrl, isEditing: isEditing, isFocus: isFocus && !cs.myDocUrl, editAttr: 'data-year-doc-link-edit="' + key + '"', saveAttr: 'data-year-doc-link-form="' + key + '"', clearAttr: 'data-year-doc-link-clear="' + key + '"' }) +
+          myDocAreaHTML({ url: cs.myDocUrl, isEditing: isEditing, isFocus: isFocus && !cs.myDocUrl, editAttr: 'data-lease-doc-link-edit="' + key + '"', saveAttr: 'data-lease-doc-link-form="' + key + '"', clearAttr: 'data-lease-doc-link-clear="' + key + '"' }) +
           '</div></div></div>';
       });
       if (notReq.length) {
-        h += '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-weight:600;padding:.3rem 0">Not required in ' + y.year + ' (' + notReq.length + ')</summary>' + notReq.map(function (r) { var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0]; return '<div class="notreq"><strong>' + esc(doc ? doc.name : r.docId) + '</strong> — ' + esc(r.reason) + '</div>'; }).join('') + '</details>';
+        h += '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-weight:600;padding:.3rem 0">Not required for this lease (' + notReq.length + ')</summary>' + notReq.map(function (r) { var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0]; return '<div class="notreq"><strong>' + esc(doc ? doc.name : r.docId) + '</strong> — ' + esc(r.reason) + '</div>'; }).join('') + '</details>';
       }
       h += '</div>';
       return h;
     }
-    function yearCardHTML(y, unit) {
-      var be = bankedEnd(y);
-      var aip = y.aipPct !== '' && y.aipPct != null ? y.aipPct : aipFor(y.year);
+    function leaseCardHTML(l, unit) {
+      var be = bankedEnd(l);
+      var t = turnoverForLease(unit.id, l);
+      var coversToday = leaseCovers(l, todayISO());
       function kv(k, v) { return '<div><div class="k">' + k + '</div><div class="val">' + v + '</div></div>'; }
       var incParts = [];
-      if (num(y.incAip)) incParts.push('AIP ' + money(num(y.incAip)));
-      if (num(y.incNewTenancy)) incParts.push('new tenancy ' + money(num(y.incNewTenancy)));
-      if (num(y.incBanked)) incParts.push('banked used ' + money(num(y.incBanked)));
-      return '<div class="yearcard"><div class="yh"><span class="yr">' + y.year + '</span>' +
-        (y.tenant ? '<span style="font-weight:600">' + esc(y.tenant) + '</span>' : '<span class="muted">Tenant not recorded</span>') +
-        '<span class="pill ' + (y.regFiled ? 'green' : 'amber') + '">' + (y.regFiled ? 'Registration filed' : 'Registration not filed') + '</span>' +
-        '<span class="pill ' + (y.rightsAck ? 'green' : 'amber') + '">' + (y.rightsAck ? 'Rights doc acknowledged' : 'Rights ack missing') + '</span>' +
+      if (num(l.incAip)) incParts.push('AIP ' + money(num(l.incAip)));
+      if (num(l.incNewTenancy)) incParts.push('new tenancy ' + money(num(l.incNewTenancy)));
+      if (num(l.incBanked)) incParts.push('banked used ' + money(num(l.incBanked)));
+      var overlap = leasesForUnit(unit.id).some(function (o) { return o.id !== l.id && o.startDate && l.startDate && o.startDate <= (l.endDate || '9999-12-31') && l.startDate <= (o.endDate || '9999-12-31'); });
+      return '<div class="yearcard"><div class="yh"><span class="yr" style="font-size:1.05rem">' + fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + '</span>' +
+        (l.tenant ? '<span style="font-weight:600">' + esc(l.tenant) + '</span>' : '<span class="muted">Tenant not recorded</span>') +
+        '<span class="pill blue">' + esc(t.label) + '</span>' +
+        (coversToday ? '<span class="pill green">Current lease</span>' : '') +
+        (t.gapDays > 0 ? '<span class="pill amber">' + t.gapDays + '-day vacancy before this lease</span>' : '') +
+        '<span class="pill ' + (l.rightsAck ? 'green' : 'amber') + '">' + (l.rightsAck ? 'Rights doc acknowledged' : 'Rights ack missing') + '</span>' +
         '<span style="flex:1"></span>' +
-        '<button class="btn small" type="button" data-year-edit="' + y.id + '">Edit</button>' +
-        '<button class="btn small danger" type="button" data-year-del="' + y.id + '">Delete</button></div>' +
+        '<button class="btn small" type="button" data-lease-edit="' + l.id + '">Edit</button>' +
+        '<button class="btn small danger" type="button" data-lease-del="' + l.id + '">Delete</button></div>' +
+        (overlap ? '<div class="alert amber" style="margin-top:.6rem"><p><span class="t">Overlapping leases.</span> This lease\u2019s dates overlap another lease for this unit — rent-on-a-date uses the later-starting lease. Fix the dates if that\u2019s not intended.</p></div>' : '') +
         '<div class="kv">' +
-        kv('Rent charged', money(num(y.rent)) + '/mo') +
-        kv('AIP (' + y.year + ')', pct(aip == null ? null : Number(aip))) +
-        kv('Increase taken', incParts.length ? incParts.join(' + ') : '—') +
-        kv('Banked: begin → end', money(num(y.bankedBegin)) + ' → <strong>' + money(be) + '</strong>') +
-        kv('Banked earned / used', money(num(y.bankedEarned)) + ' / ' + money(num(y.bankedUsed))) +
-        kv('Notice → effective', (y.noticeDate ? fmtDate(y.noticeDate) : '—') + ' → ' + (y.effectiveDate ? fmtDate(y.effectiveDate) : '—')) +
-        kv('Registration', y.regFiled ? 'Filed ' + fmtDate(y.regDate) + ' · fee ' + money(num(y.regFee)) : 'Not filed') +
-        kv('Deposit held', money(num(y.deposit))) +
-        kv('Rights ack date', y.rightsAck ? fmtDate(y.rightsAckDate) : '—') +
-        (y.leaseStartDate ? kv('Lease start / turnover', fmtDate(y.leaseStartDate)) : '') +
-        '</div>' + (y.notes ? '<div class="sub" style="margin-top:.5rem">' + esc(y.notes) + '</div>' : '') + yearChecklistHTML(unit, y) + '</div>';
+        kv('Rent', money(num(l.rent)) + '/mo') +
+        kv('Term', esc(leaseDurationLabel(l))) +
+        kv('Increase at this lease', incParts.length ? incParts.join(' + ') : '—') +
+        kv('Banked: begin → end', money(num(l.bankedBegin)) + ' → <strong>' + money(be) + '</strong>') +
+        kv('Banked earned / used', money(num(l.bankedEarned)) + ' / ' + money(num(l.bankedUsed))) +
+        kv('Notice → effective', (l.noticeDate ? fmtDate(l.noticeDate) : '—') + ' → ' + (l.effectiveDate ? fmtDate(l.effectiveDate) : '—')) +
+        kv('Deposit held', money(num(l.deposit))) +
+        kv('Rights ack date', l.rightsAck ? fmtDate(l.rightsAckDate) : '—') +
+        '</div>' + (l.notes ? '<div class="sub" style="margin-top:.5rem">' + esc(l.notes) + '</div>' : '') + leaseChecklistHTML(unit, l) + '</div>';
     }
 
-    function yearFormHTML(u, y) {
-      var isNew = !y;
-      y = y || { year: new Date().getFullYear(), tenant: '', rent: '', aipPct: '', incAip: '', incNewTenancy: '', incBanked: '', bankedBegin: '', bankedEarned: '', bankedUsed: '', noticeDate: '', effectiveDate: '', regFiled: false, regDate: '', regFee: 55, deposit: '', rightsAck: false, rightsAckDate: '', notes: '', leaseEvent: '', leaseStartDate: '', checklist: {} };
+    function leaseFormHTML(u, l) {
+      var isNew = !l;
+      l = l || { tenant: '', startDate: '', endDate: '', rent: '', incAip: '', incNewTenancy: '', incBanked: '', bankedBegin: '', bankedEarned: '', bankedUsed: '', noticeDate: '', effectiveDate: '', deposit: '', rightsAck: false, rightsAckDate: '', notes: '', checklist: {} };
       if (isNew) {
-        var prev = latestYear(u.id);
-        if (prev) { var be = bankedEnd(prev); if (be != null) y.bankedBegin = be; y.year = prev.year + 1; }
+        var prev = latestLease(u.id);
+        if (prev) {
+          var be = bankedEnd(prev); if (be != null) l.bankedBegin = be;
+          if (prev.endDate) l.startDate = addDays(prev.endDate, 1);
+          l.tenant = prev.tenant || '';
+        }
       }
       function f(label, name, type, val, hint) {
         return '<div><label>' + label + (hint ? ' <span class="hint">' + hint + '</span>' : '') + '</label><input name="' + name + '" type="' + type + '" value="' + esc(val == null ? '' : val) + '"></div>';
       }
-      return '<form data-year-form="' + u.id + '" data-year-id="' + (isNew ? '' : y.id) + '" style="margin-top:.9rem;border-top:1px solid var(--line);padding-top:.9rem">' +
-        '<h3>' + (isNew ? 'Add year record' : 'Edit ' + y.year + ' record') + '</h3><div class="form-grid">' +
-        f('Year', 'year', 'number', y.year) +
-        f('Tenant name(s)', 'tenant', 'text', y.tenant) +
-        '<div><label>Lease event this year <span class="hint">— drives the document checklist below</span></label><select name="leaseEvent">' + [['', 'Auto — work it out from tenant change / lease date'], ['new-tenancy', 'New tenants moved in'], ['renewal', 'Lease renewed — same tenants'], ['continuing', 'No lease turnover this year'], ['vacant', 'Vacant — no tenancy']].map(function (o) { return '<option value="' + o[0] + '"' + ((y.leaseEvent || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
-        f('Lease start / turnover date', 'leaseStartDate', 'date', y.leaseStartDate, '— when the lease for this year began') +
-        f('Rent charged ($/mo)', 'rent', 'number', y.rent) +
-        f('AIP % that year', 'aipPct', 'number', y.aipPct, '— blank uses the AIP table') +
-        f('Increase: AIP portion ($)', 'incAip', 'number', y.incAip) +
-        f('Increase: new-tenancy 5% ($)', 'incNewTenancy', 'number', y.incNewTenancy) +
-        f('Increase: from banked rent ($)', 'incBanked', 'number', y.incBanked) +
-        f('Banked rent — beginning ($)', 'bankedBegin', 'number', y.bankedBegin) +
-        f('Banked rent — earned ($)', 'bankedEarned', 'number', y.bankedEarned, '— allowable increase not taken') +
-        f('Banked rent — used ($)', 'bankedUsed', 'number', y.bankedUsed) +
-        f('Increase notice date', 'noticeDate', 'date', y.noticeDate, '— ≥90 days before effective') +
-        f('Increase effective date', 'effectiveDate', 'date', y.effectiveDate) +
-        f('Registration fee paid ($)', 'regFee', 'number', y.regFee) +
-        f('Registration filed date', 'regDate', 'date', y.regDate) +
-        f('Security deposit held ($)', 'deposit', 'number', y.deposit, '— cap: 1 month\u2019s rent') +
-        f('Rights-doc acknowledgement date', 'rightsAckDate', 'date', y.rightsAckDate, '— keep signed copy 3 years') +
-        '<div class="span3"><label>Notes <span class="hint">— justification for the increase, notice details, anything the registration or an appeal would need</span></label><textarea name="notes">' + esc(y.notes) + '</textarea></div>' +
+      return '<form data-lease-form="' + u.id + '" data-lease-id="' + (isNew ? '' : l.id) + '" style="margin-top:.9rem;border-top:1px solid var(--line);padding-top:.9rem">' +
+        '<h3>' + (isNew ? 'Add a lease' : 'Edit lease') + '</h3>' +
+        '<p class="sub">Turnover, renewal, and vacancy are inferred from the tenant name and dates compared with the neighbouring leases — there is nothing to set by hand. Leave the end date blank while the tenancy is ongoing.</p><div class="form-grid">' +
+        f('Tenant name(s)', 'tenant', 'text', l.tenant) +
+        f('Lease start date', 'startDate', 'date', l.startDate) +
+        f('Lease end date', 'endDate', 'date', l.endDate, '— blank = ongoing') +
+        f('Rent ($/mo)', 'rent', 'number', l.rent) +
+        f('Security deposit held ($)', 'deposit', 'number', l.deposit, '— cap: 1 month\u2019s rent') +
+        f('Rights-doc acknowledgement date', 'rightsAckDate', 'date', l.rightsAckDate, '— keep signed copy 3 years') +
+        f('Increase: AIP portion ($)', 'incAip', 'number', l.incAip, '— increase taking effect with this lease') +
+        f('Increase: new-tenancy 5% ($)', 'incNewTenancy', 'number', l.incNewTenancy) +
+        f('Increase: from banked rent ($)', 'incBanked', 'number', l.incBanked) +
+        f('Banked rent — beginning ($)', 'bankedBegin', 'number', l.bankedBegin) +
+        f('Banked rent — earned ($)', 'bankedEarned', 'number', l.bankedEarned, '— allowable increase not taken') +
+        f('Banked rent — used ($)', 'bankedUsed', 'number', l.bankedUsed) +
+        f('Increase notice date', 'noticeDate', 'date', l.noticeDate, '— ≥90 days before effective') +
+        f('Increase effective date', 'effectiveDate', 'date', l.effectiveDate) +
+        '<div class="span3"><label>Notes <span class="hint">— justification for the increase, notice details, anything a registration or an appeal would need</span></label><textarea name="notes">' + esc(l.notes || '') + '</textarea></div>' +
         '</div>' +
-        '<label class="check"><input type="checkbox" name="regFiled"' + (y.regFiled ? ' checked' : '') + '><span>City registration filed for this year</span></label>' +
-        '<label class="check"><input type="checkbox" name="rightsAck"' + (y.rightsAck ? ' checked' : '') + '><span>Signed Rental Housing Rights acknowledgement on file</span></label>' +
-        '<div class="form-actions"><button class="btn primary" type="submit">' + (isNew ? 'Add record' : 'Save record') + '</button>' +
-        '<button class="btn" type="button" data-year-cancel>Cancel</button></div></form>';
+        '<label class="check"><input type="checkbox" name="rightsAck"' + (l.rightsAck ? ' checked' : '') + '><span>Signed Rental Housing Rights acknowledgement on file for this lease</span></label>' +
+        '<div class="form-actions"><button class="btn primary" type="submit">' + (isNew ? 'Add lease' : 'Save lease') + '</button>' +
+        '<button class="btn" type="button" data-lease-cancel>Cancel</button></div></form>';
     }
 
     function wireUnits(el) {
       $$('[data-prop-edit]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editPropId = ui.editPropId === b.getAttribute('data-prop-edit') ? null : b.getAttribute('data-prop-edit'); renderUnits(); }); });
       $$('[data-prop-del]', el).forEach(function (b) { b.addEventListener('click', function () {
         var id = b.getAttribute('data-prop-del'), p = propById(id);
-        askConfirm('Delete property?', 'Delete ' + (p ? p.name : 'this property') + ' and all of its units and year records? This cannot be undone — Save JSON first if you need a copy.', 'Delete property').then(function (ok) {
+        askConfirm('Delete property?', 'Delete ' + (p ? p.name : 'this property') + ' and all of its units and leases? This cannot be undone — Save JSON first if you need a copy.', 'Delete property').then(function (ok) {
           if (!ok) return;
           state.properties = state.properties.filter(function (x) { return x.id !== id; });
           var removedUnits = state.units.filter(function (x) { return x.propertyId === id; }).map(function (x) { return x.id; });
           state.units = state.units.filter(function (x) { return x.propertyId !== id; });
+          state.leases = state.leases.filter(function (x) { return removedUnits.indexOf(x.unitId) === -1; });
+          state.registrations = state.registrations.filter(function (x) { return removedUnits.indexOf(x.unitId) === -1; });
           state.years = state.years.filter(function (x) { return removedUnits.indexOf(x.unitId) === -1; });
           if (removedUnits.indexOf(ui.unitId) !== -1) ui.unitId = null;
           markDirty(); toast('Property deleted.'); renderUnits();
@@ -886,16 +1004,22 @@
         var nu = { id: uid(), propertyId: form.getAttribute('data-unit-add'), label: form.label.value.trim(), beds: form.beds.value, baths: form.baths.value, kitchen: form.kitchen.value, baseRent: form.baseRent.value, baseBasis: form.baseBasis.value, exempt: form.exempt.value, notes: '' };
         state.units.push(nu); ui.unitId = nu.id; markDirty(); toast('Unit ' + nu.label + ' added.'); renderUnits();
       }); });
+      var lk = $('#lookupDate', el);
+      if (lk) lk.addEventListener('change', function () { ui.lookupDate = lk.value || todayISO(); renderUnits(); });
+      var lt = $('#lookupToday', el);
+      if (lt) lt.addEventListener('click', function () { ui.lookupDate = todayISO(); renderUnits(); });
       $$('[data-unit-sel]', el).forEach(function (b) { b.addEventListener('click', function () {
-        ui.unitId = b.getAttribute('data-unit-sel'); ui.editYearId = null; ui.yearFormOpen = false; renderUnits();
+        ui.unitId = b.getAttribute('data-unit-sel'); ui.editLeaseId = null; ui.leaseFormOpen = false; renderUnits();
         var d = $('#unitDetail'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }); });
       $$('[data-unit-edit]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editUnitId = ui.editUnitId === b.getAttribute('data-unit-edit') ? null : b.getAttribute('data-unit-edit'); renderUnits(); }); });
       $$('[data-unit-del]', el).forEach(function (b) { b.addEventListener('click', function () {
         var id = b.getAttribute('data-unit-del'), u = unitById(id);
-        askConfirm('Delete unit?', 'Delete Unit ' + (u ? u.label : '') + ' and all of its year records? This cannot be undone.', 'Delete unit').then(function (ok) {
+        askConfirm('Delete unit?', 'Delete Unit ' + (u ? u.label : '') + ' and all of its leases? This cannot be undone.', 'Delete unit').then(function (ok) {
           if (!ok) return;
           state.units = state.units.filter(function (x) { return x.id !== id; });
+          state.leases = state.leases.filter(function (x) { return x.unitId !== id; });
+          state.registrations = state.registrations.filter(function (x) { return x.unitId !== id; });
           state.years = state.years.filter(function (x) { return x.unitId !== id; });
           ui.unitId = null; markDirty(); toast('Unit deleted.'); renderUnits();
         });
@@ -905,72 +1029,76 @@
         ['label', 'beds', 'baths', 'kitchen', 'baseRent', 'baseBasis', 'exempt', 'notes'].forEach(function (k) { u[k] = form[k].value; });
         u.label = u.label.trim(); ui.editUnitId = null; markDirty(); toast('Unit saved.'); renderUnits();
       }); });
-      $$('[data-year-new]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editYearId = null; ui.yearFormOpen = !ui.yearFormOpen; renderUnits(); }); });
-      $$('[data-year-edit]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editYearId = b.getAttribute('data-year-edit'); ui.yearFormOpen = true; renderUnits(); }); });
-      $$('[data-year-cancel]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editYearId = null; ui.yearFormOpen = false; renderUnits(); }); });
-      $$('[data-year-del]', el).forEach(function (b) { b.addEventListener('click', function () {
-        var id = b.getAttribute('data-year-del');
-        var y = state.years.filter(function (x) { return x.id === id; })[0];
-        askConfirm('Delete year record?', 'Delete the ' + (y ? y.year : '') + ' record for this unit? Banked-rent history depends on these records.', 'Delete record').then(function (ok) {
+      $$('[data-lease-new]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editLeaseId = null; ui.leaseFormOpen = !ui.leaseFormOpen; renderUnits(); }); });
+      $$('[data-lease-edit]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editLeaseId = b.getAttribute('data-lease-edit'); ui.leaseFormOpen = true; renderUnits(); }); });
+      $$('[data-lease-cancel]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editLeaseId = null; ui.leaseFormOpen = false; renderUnits(); }); });
+      $$('[data-lease-del]', el).forEach(function (b) { b.addEventListener('click', function () {
+        var id = b.getAttribute('data-lease-del');
+        var l = leaseById(id);
+        askConfirm('Delete lease?', 'Delete the lease ' + (l ? fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') : '') + ' for this unit? Turnover and rent history are inferred from the lease sequence, so deleting one changes its neighbours.', 'Delete lease').then(function (ok) {
           if (!ok) return;
-          state.years = state.years.filter(function (x) { return x.id !== id; });
-          markDirty(); toast('Year record deleted.'); renderUnits();
+          state.leases = state.leases.filter(function (x) { return x.id !== id; });
+          markDirty(); toast('Lease deleted.'); renderUnits();
         });
       }); });
-      $$('[data-year-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
+      $$('[data-lease-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
         e.preventDefault();
-        var unitId = form.getAttribute('data-year-form'), editId = form.getAttribute('data-year-id');
+        var unitId = form.getAttribute('data-lease-form'), editId = form.getAttribute('data-lease-id');
         var rec = {
-          year: Number(form.year.value), tenant: form.tenant.value.trim(), rent: form.rent.value,
-          aipPct: form.aipPct.value, incAip: form.incAip.value, incNewTenancy: form.incNewTenancy.value, incBanked: form.incBanked.value,
+          tenant: form.tenant.value.trim(), startDate: form.startDate.value, endDate: form.endDate.value, rent: form.rent.value,
+          incAip: form.incAip.value, incNewTenancy: form.incNewTenancy.value, incBanked: form.incBanked.value,
           bankedBegin: form.bankedBegin.value, bankedEarned: form.bankedEarned.value, bankedUsed: form.bankedUsed.value,
           noticeDate: form.noticeDate.value, effectiveDate: form.effectiveDate.value,
-          regFiled: form.regFiled.checked, regDate: form.regDate.value, regFee: form.regFee.value,
           deposit: form.deposit.value, rightsAck: form.rightsAck.checked, rightsAckDate: form.rightsAckDate.value,
-          leaseEvent: form.leaseEvent ? form.leaseEvent.value : '', leaseStartDate: form.leaseStartDate ? form.leaseStartDate.value : '',
           notes: form.notes.value.trim()
         };
-        if (!rec.year) { toast('Enter a year for the record.'); return; }
+        if (!rec.startDate) { toast('Enter the lease start date — rent and turnover are worked out from the dates.'); return; }
+        if (rec.endDate && rec.endDate < rec.startDate) { toast('The end date is before the start date — fix the dates and save again.'); return; }
         var dep = num(rec.deposit), rent = num(rec.rent);
         if (editId) {
-          var existing = state.years.filter(function (x) { return x.id === editId; })[0];
+          var existing = leaseById(editId);
           if (existing) Object.keys(rec).forEach(function (k) { existing[k] = rec[k]; });
-          toast('Year record saved.');
+          toast('Lease saved.');
         } else {
-          if (state.years.some(function (x) { return x.unitId === unitId && x.year === rec.year; })) { toast('A ' + rec.year + ' record already exists for this unit — edit it instead.'); return; }
-          rec.id = uid(); rec.unitId = unitId; rec.checklist = {}; state.years.push(rec);
-          toast(rec.year + ' record added.');
+          rec.id = uid(); rec.unitId = unitId; rec.checklist = {}; state.leases.push(rec);
+          toast('Lease added — turnover vs. the previous lease was inferred automatically.');
         }
         if (dep != null && rent != null && dep > rent) toast('Saved — but note: deposit exceeds the one-month cap.');
-        ui.editYearId = null; ui.yearFormOpen = false; markDirty(); renderUnits();
+        ui.editLeaseId = null; ui.leaseFormOpen = false; markDirty(); renderUnits();
       }); });
-      /* per-year checklist wiring */
-      $$('[data-year-doc-check]', el).forEach(function (cb) { cb.addEventListener('change', function () {
-        var key = cb.getAttribute('data-year-doc-check'); var parts = key.split(':'); var yid = parts[0], docId = parts.slice(1).join(':');
-        var y = state.years.filter(function (x) { return x.id === yid; })[0]; if (!y) return;
-        if (!y.checklist) y.checklist = {}; if (!y.checklist[docId]) y.checklist[docId] = { done: false, givenDate: '', ackDate: '', myDocUrl: '' };
-        y.checklist[docId].done = cb.checked;
-        if (cb.checked && !y.checklist[docId].givenDate) y.checklist[docId].givenDate = todayISO();
-        /* sync legacy rights fields */
-        if (docId === 'rights') { y.rightsAck = cb.checked; if (cb.checked && y.checklist[docId].givenDate) y.rightsAckDate = y.checklist[docId].givenDate; }
-        ui.focusDocLink = (cb.checked && !y.checklist[docId].myDocUrl) ? key : null;
+      $$('[data-reg-toggle]', el).forEach(function (cb) { cb.addEventListener('change', function () {
+        var parts = cb.getAttribute('data-reg-toggle').split(':'); var unitId = parts[0], yr = Number(parts[1]);
+        var r = regFor(unitId, yr);
+        if (!r) { r = { id: uid(), unitId: unitId, year: yr, filed: false, filedDate: '', fee: 55 }; state.registrations.push(r); }
+        r.filed = cb.checked; if (cb.checked && !r.filedDate) r.filedDate = todayISO(); if (!cb.checked) r.filedDate = '';
+        markDirty(); toast(yr + ' registration ' + (cb.checked ? 'marked filed.' : 'marked not filed.')); renderUnits();
+      }); });
+      /* per-lease checklist wiring */
+      $$('[data-lease-doc-check]', el).forEach(function (cb) { cb.addEventListener('change', function () {
+        var key = cb.getAttribute('data-lease-doc-check'); var parts = key.split(':'); var lid = parts[0], docId = parts.slice(1).join(':');
+        var l = leaseById(lid); if (!l) return;
+        if (!l.checklist) l.checklist = {}; if (!l.checklist[docId]) l.checklist[docId] = { done: false, givenDate: '', ackDate: '', myDocUrl: '' };
+        l.checklist[docId].done = cb.checked;
+        if (cb.checked && !l.checklist[docId].givenDate) l.checklist[docId].givenDate = todayISO();
+        if (docId === 'rights') { l.rightsAck = cb.checked; if (cb.checked && l.checklist[docId].givenDate) l.rightsAckDate = l.checklist[docId].givenDate; }
+        ui.focusDocLink = (cb.checked && !l.checklist[docId].myDocUrl) ? key : null;
         if (ui.focusDocLink) ui.editYearDocLink = null;
         markDirty(); renderUnits();
         if (ui.focusDocLink) { var inp = document.querySelector('[data-autofocus-link="1"]'); if (inp) { inp.focus(); inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
       }); });
-      $$('[data-year-doc-link-edit]', el).forEach(function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-year-doc-link-edit'); ui.editYearDocLink = ui.editYearDocLink === k ? null : k; ui.focusDocLink = null; renderUnits(); }); });
-      $$('[data-year-doc-link-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
-        e.preventDefault(); var key = form.getAttribute('data-year-doc-link-form'); var parts = key.split(':'); var yid = parts[0], docId = parts.slice(1).join(':');
-        var y = state.years.filter(function (x) { return x.id === yid; })[0]; if (!y) return;
+      $$('[data-lease-doc-link-edit]', el).forEach(function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-lease-doc-link-edit'); ui.editYearDocLink = ui.editYearDocLink === k ? null : k; ui.focusDocLink = null; renderUnits(); }); });
+      $$('[data-lease-doc-link-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
+        e.preventDefault(); var key = form.getAttribute('data-lease-doc-link-form'); var parts = key.split(':'); var lid = parts[0], docId = parts.slice(1).join(':');
+        var l = leaseById(lid); if (!l) return;
         var v = form.myDocUrl.value.trim();
         if (v && !validHttpUrl(v)) { var err = form.querySelector('[data-link-err]'); if (err) { err.textContent = 'That does not look like an http(s) URL — paste the full link, starting with https://'; err.style.display = 'block'; } return; }
-        if (!y.checklist) y.checklist = {}; if (!y.checklist[docId]) y.checklist[docId] = { done: false, givenDate: '', ackDate: '', myDocUrl: '' };
-        y.checklist[docId].myDocUrl = v; ui.editYearDocLink = null; ui.focusDocLink = null; markDirty(); toast(v ? 'My document link saved.' : 'My document link cleared.'); renderUnits();
+        if (!l.checklist) l.checklist = {}; if (!l.checklist[docId]) l.checklist[docId] = { done: false, givenDate: '', ackDate: '', myDocUrl: '' };
+        l.checklist[docId].myDocUrl = v; ui.editYearDocLink = null; ui.focusDocLink = null; markDirty(); toast(v ? 'My document link saved.' : 'My document link cleared.'); renderUnits();
       }); });
-      $$('[data-year-doc-link-clear]', el).forEach(function (b) { b.addEventListener('click', function () {
-        var key = b.getAttribute('data-year-doc-link-clear'); var parts = key.split(':'); var yid = parts[0], docId = parts.slice(1).join(':');
-        var y = state.years.filter(function (x) { return x.id === yid; })[0]; if (!y || !y.checklist || !y.checklist[docId]) return;
-        y.checklist[docId].myDocUrl = ''; ui.editYearDocLink = null; ui.focusDocLink = null; markDirty(); toast('My document link cleared.'); renderUnits();
+      $$('[data-lease-doc-link-clear]', el).forEach(function (b) { b.addEventListener('click', function () {
+        var key = b.getAttribute('data-lease-doc-link-clear'); var parts = key.split(':'); var lid = parts[0], docId = parts.slice(1).join(':');
+        var l = leaseById(lid); if (!l || !l.checklist || !l.checklist[docId]) return;
+        l.checklist[docId].myDocUrl = ''; ui.editYearDocLink = null; ui.focusDocLink = null; markDirty(); toast('My document link cleared.'); renderUnits();
       }); });
     }
 
@@ -1035,6 +1163,8 @@
     function ensureStateShape() {
       if (!Array.isArray(state.properties)) state.properties = [];
       if (!Array.isArray(state.units)) state.units = [];
+      if (!Array.isArray(state.leases)) state.leases = [];
+      if (!Array.isArray(state.registrations)) state.registrations = [];
       if (!Array.isArray(state.years)) state.years = [];
       if (!Array.isArray(state.tasks)) state.tasks = [];
       if (!Array.isArray(state.aip) || !state.aip.length) state.aip = seedState().aip;
@@ -1042,41 +1172,52 @@
       if (!Array.isArray(state.docRecords)) state.docRecords = [];
       if (typeof state.landlord !== 'string') state.landlord = '';
       state.properties.forEach(function (p) { if (p.pre1978 == null) p.pre1978 = 'unknown'; if (p.yearBuilt == null) p.yearBuilt = ''; });
-      state.years.forEach(function (y) {
-        if (!y.checklist || typeof y.checklist !== 'object' || Array.isArray(y.checklist)) y.checklist = {};
-        if (y.leaseEvent == null) y.leaseEvent = '';
-        if (y.leaseStartDate == null) y.leaseStartDate = '';
+      /* ---- migrate old year-record files (v1) to leases (v2) ----
+         Each year record becomes a lease spanning that calendar year
+         (or starting on its recorded lease start date). Nothing is
+         discarded: tenant, rent, deposit, banked figures, checklist,
+         My-document links, and the year's registration state all carry
+         over. The original year records stay in the file untouched. */
+      if (!state._migratedV2 && state.years.length && !state.leases.length) {
+        state.years.slice().sort(function (a, b) { return a.year - b.year; }).forEach(function (y) {
+          var start = y.leaseStartDate || (y.year + '-01-01');
+          var end = y.year + '-12-31';
+          if (start > end) start = y.year + '-01-01';
+          state.leases.push({
+            id: uid(), unitId: y.unitId, tenant: y.tenant || '', startDate: start, endDate: end,
+            rent: y.rent, deposit: y.deposit,
+            incAip: y.incAip, incNewTenancy: y.incNewTenancy, incBanked: y.incBanked,
+            bankedBegin: y.bankedBegin, bankedEarned: y.bankedEarned, bankedUsed: y.bankedUsed,
+            noticeDate: y.noticeDate || '', effectiveDate: y.effectiveDate || '',
+            rightsAck: !!y.rightsAck, rightsAckDate: y.rightsAckDate || '',
+            checklist: (y.checklist && typeof y.checklist === 'object' && !Array.isArray(y.checklist)) ? y.checklist : {},
+            notes: (y.notes || '') + ' [Migrated from the ' + y.year + ' year record — check the end date: it was set to Dec 31, ' + y.year + ' because the old format only stored a year.]'
+          });
+          if (y.regFiled || y.regDate || num(y.regFee) != null) {
+            state.registrations.push({ id: uid(), unitId: y.unitId, year: Number(y.year), filed: !!y.regFiled, filedDate: y.regDate || '', fee: y.regFee != null ? y.regFee : 55 });
+          }
+        });
+      }
+      state._migratedV2 = true;
+      state.leases.forEach(function (l) {
+        if (!l.checklist || typeof l.checklist !== 'object' || Array.isArray(l.checklist)) l.checklist = {};
+        if (l.startDate == null) l.startDate = '';
+        if (l.endDate == null) l.endDate = '';
+        if (l.tenant == null) l.tenant = '';
       });
       state.docRecords.forEach(function (r) { if (r.myDocUrl == null) r.myDocUrl = ''; });
     }
-    /* ---- per-year document requirements ---- */
-    function prevYearRecord(unitId, year) {
-      var ys = state.years.filter(function (x) { return x.unitId === unitId && x.year < year; }).sort(function (a, b) { return b.year - a.year; });
-      return ys.length ? ys[0] : null;
-    }
-    function normTenant(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
-    function determineTurnover(unit, y) {
-      var prev = prevYearRecord(unit.id, y.year);
-      if (y.leaseEvent === 'new-tenancy') return { type: 'new-tenancy', isTurnover: true, isNewTenant: true, label: 'New tenants moved in', reason: 'Lease turned over to new tenants this year — full start-of-tenancy packet required.' };
-      if (y.leaseEvent === 'renewal') return { type: 'renewal', isTurnover: true, isNewTenant: false, label: 'Lease renewed — same tenants', reason: 'Lease turned over / renewed this year — a new lease was signed, so the signing packet is required again.' };
-      if (y.leaseEvent === 'continuing') return { type: 'continuing', isTurnover: false, isNewTenant: false, label: 'No lease turnover', reason: 'No lease turnover this year and no new tenants — no new signing packet is required.' };
-      if (y.leaseEvent === 'vacant') return { type: 'vacant', isTurnover: false, isNewTenant: false, label: 'Vacant — no tenancy', reason: 'Unit was vacant this year — no tenant documents were required.' };
-      if (!prev) return { type: 'new-tenancy', isTurnover: true, isNewTenant: true, label: 'New tenants moved in (first record)', reason: 'First year on record for this unit — treated as a start of tenancy. Set the lease event in Edit if this was not a new tenancy.' };
-      if (normTenant(y.tenant) && normTenant(prev.tenant) && normTenant(y.tenant) !== normTenant(prev.tenant)) return { type: 'new-tenancy', isTurnover: true, isNewTenant: true, label: 'New tenants moved in', reason: 'Tenant changed from ' + prev.year + ' (' + prev.tenant + ') to this year — full start-of-tenancy packet required.' };
-      if (y.leaseStartDate && String(y.leaseStartDate).slice(0, 4) === String(y.year)) return { type: 'renewal', isTurnover: true, isNewTenant: false, label: 'Lease renewed — same tenants', reason: 'A lease start/turnover date falls in this year — signing packet required.' };
-      return { type: 'continuing', isTurnover: false, isNewTenant: false, label: 'No lease turnover detected', reason: 'Same tenant as ' + (prev ? prev.year : 'the prior year') + ' and no lease turnover date recorded. If the lease did renew this year, edit this record and set Lease event to “Lease renewed”.' };
-    }
-    function getYearDocRequirements(unit, y) {
+    /* ---- per-lease document requirements ----
+       Every lease signing is a tenancy event. Whether it is a turnover
+       (new tenants) or a renewal (same tenant) is inferred from the
+       previous lease — see turnoverForLease. Both get the signing
+       packet; lead documents depend on the property's pre-1978 status. */
+    function getLeaseDocRequirements(unit, lease) {
       var prop = propById(unit.propertyId);
       var pre = prop ? (prop.pre1978 || 'unknown') : 'unknown';
-      var t = determineTurnover(unit, y);
+      var t = turnoverForLease(unit.id, lease);
       function req(docId, status, reason) { return { docId: docId, status: status, reason: reason }; }
       var list = [];
-      if (!t.isTurnover) {
-        list.push(req('rights', 'not-required', t.type === 'vacant' ? 'No tenancy this year.' : 'Only required at start of tenancy or when the city updates it — no turnover this year. Still keep the common-area posting in place.'));
-        ['energy','lead-pamphlet','lead-disclosure','smoking','radon-pamphlet','radon-disclosure','lease'].forEach(function (id) { list.push(req(id, 'not-required', 'Given at lease signing — no lease signing / turnover this year.')); });
-        return { turnover: t, list: list };
-      }
       var why = t.isNewTenant ? 'Required for new tenants at lease signing.' : 'Required again when a new/renewed lease is signed.';
       list.push(req('rights', 'required', why + ' Signed acknowledgement kept 3 years (§6-238).'));
       list.push(req('energy', 'required', why + ' Must be given before the tenant signs the lease or pays a deposit.'));
@@ -1089,8 +1230,8 @@
       list.push(req('lease', 'required', t.isNewTenant ? 'Signed lease for the new tenancy — give the tenant a copy.' : 'Signed renewed lease — give the tenant a copy.'));
       return { turnover: t, list: list };
     }
-    function checkStateFor(y, docId) {
-      var c = (y.checklist && y.checklist[docId]) || {};
+    function checkStateFor(l, docId) {
+      var c = (l.checklist && l.checklist[docId]) || {};
       return { done: !!c.done, givenDate: c.givenDate || '', ackDate: c.ackDate || '', myDocUrl: c.myDocUrl || '' };
     }
     function myDocAreaHTML(opts) {
@@ -1122,7 +1263,7 @@
         '</div>' +
         '<p class="sub" style="margin-top:.6rem">Statute: <a href="' + esc(LINK.statute) + '" target="_blank" rel="noopener">Rent Control &amp; Tenant Protections, Ch. 6 Art. XII–XIII (§§6-230–6-263), Nov 2022 amendment (city-hosted)</a> · <a href="' + esc(LINK.housingSafety) + '" target="_blank" rel="noopener">Housing Safety &amp; Rent Control page</a> · Links last verified ' + fmtDate(VERIFIED_DEFAULT) + '.</p></div>';
 
-      h += '<p class="sub" style="margin:.2rem 0 1rem">For each document: who issues it, when it must be given, the acknowledgement you must keep, the source link, and a per-tenancy tracker. <strong>Per-year checklists</strong> live on each unit\u2019s year records (Units &amp; year history) — what is required that year is worked out from when the lease turned over and whether new tenants came in. Two link types, kept separate everywhere: <span class="linktag official">Official source</span> is the city/state/EPA form, and <span class="linktag mine">My document</span> is your own stored copy for that specific year/tenancy (e.g. a Drive link to the signed form). Both are stored in your JSON file.</p>';
+      h += '<p class="sub" style="margin:.2rem 0 1rem">For each document: who issues it, when it must be given, the acknowledgement you must keep, the source link, and a per-tenancy tracker. <strong>Per-lease checklists</strong> live on each lease (Units &amp; leases) — what is required for that signing is worked out from the inferred turnover: whether the tenant changed from the previous lease (new tenancy) or stayed on (renewal). Two link types, kept separate everywhere: <span class="linktag official">Official source</span> is the city/state/EPA form, and <span class="linktag mine">My document</span> is your own stored copy for that specific lease/tenancy (e.g. a Drive link to the signed form). Both are stored in your JSON file.</p>';
 
       state.docs.forEach(function (d) { h += docCardHTML(d); });
       el.innerHTML = h;
@@ -1291,8 +1432,11 @@
           var r = currentRent(un); if (r != null) calc.rent = r;
           if (num(un.baseRent) != null) calc.base = un.baseRent;
           var b = currentBanked(un); if (b != null) calc.banked = b;
-          var ys = yearsForUnit(un.id);
-          for (var i = 0; i < ys.length; i++) { if (ys[i].effectiveDate) { calc.lastIncrease = ys[i].effectiveDate; break; } }
+          var ls = leasesDesc(un.id);
+          for (var i = 0; i < ls.length; i++) { if (ls[i].effectiveDate) { calc.lastIncrease = ls[i].effectiveDate; break; } }
+          var curL = leaseOnDate(un.id, todayISO());
+          var prevL = curL ? prevLease(un.id, curL) : null;
+          if (curL && prevL && turnoverForLease(un.id, curL).isNewTenant && normTenant(curL.tenant) !== normTenant(prevL.tenant)) { calc.newTenancy = true; }
         }
         renderCalc();
       });
@@ -1398,19 +1542,21 @@
 
       /* registration readiness */
       h += '<div class="card"><h2>' + cy + ' registration readiness</h2>' +
-        '<p class="sub">Every unit must be registered with the city every year — <strong>$55/unit</strong>, due <strong>Dec 31</strong>. The registration record must include each item below (§6-151(c)); this checks your latest year record per unit.</p>';
-      if (!state.units.length) h += '<div class="empty"><p>No units yet — add units under "Units &amp; year history".</p></div>';
+        '<p class="sub">Every unit must be registered with the city every year — <strong>$55/unit</strong>, due <strong>Dec 31</strong>. The registration record must include each item below (§6-151(c)); this derives each one from the lease covering ' + cy + ' and the unit\u2019s derived annual view — there is no separate year record to fill in.</p>';
+      if (!state.units.length) h += '<div class="empty"><p>No units yet — add units under "Units &amp; leases".</p></div>';
       state.units.forEach(function (u) {
         var p = propById(u.propertyId);
-        var ly = latestYear(u.id);
-        var cur = ly && ly.year === cy ? ly : null;
+        var cur = leaseOverlappingYear(u.id, cy);
+        var yrLeases = leasesForUnit(u.id).filter(function (l) { return leaseOverlappingYear(u.id, cy) === l || (l.startDate && l.startDate.slice(0, 4) === String(cy)); });
+        var anyInc = yrLeases.some(function (l) { return num(l.incAip) != null || num(l.incNewTenancy) != null || num(l.incBanked) != null || l.notes; });
+        var anyBanked = yrLeases.some(function (l) { return bankedEnd(l) != null; }) || currentBanked(u) != null;
         var checks = [
-          ['Current rent recorded', !!(cur && num(cur.rent) != null)],
-          ['Increase vs. prior year + justification', !!(cur && (num(cur.incAip) != null || num(cur.incNewTenancy) != null || num(cur.incBanked) != null || cur.notes))],
-          ['Banked rent reported', !!(cur && bankedEnd(cur) != null)],
+          ['Rent for ' + cy + ' derivable from a lease', !!(cur && num(cur.rent) != null)],
+          ['Increase vs. prior year + justification', anyInc],
+          ['Banked rent reported', anyBanked],
           ['Deposit recorded', !!(cur && num(cur.deposit) != null)],
           ['Beds / baths / kitchen on unit', (u.beds !== '' && u.beds != null) && (u.baths !== '' && u.baths != null) && !!u.kitchen],
-          ['Registration filed', !!(cur && cur.regFiled)]
+          ['Registration filed', regFiled(u.id, cy)]
         ];
         var doneCount = checks.filter(function (c) { return c[1]; }).length;
         h += '<div style="padding:.6rem 0;border-bottom:1px solid var(--line)"><div class="rowline"><strong>' + esc((p ? p.name + ' · ' : '') + 'Unit ' + u.label) + '</strong>' +
@@ -1452,7 +1598,7 @@
         ['Allowable increases & the 10% cap', '§6-234', '<p>Rent may be raised <strong>once per 12 months</strong>, and the total of all components may never exceed <strong>10%</strong> in that period. Any allowable amount above the cap is not lost — it must be <strong>banked</strong>. The components are: the AIP, the new-tenancy 5% (when available), and previously banked rent. Extra increases are available only through a Rent Board fair-return application.</p><p>A landlord who is not in substantial compliance with the ordinance may not demand, accept, or retain <em>any</em> increase.</p>'],
         ['Allowable Increase Percentage (AIP)', '§6-234(b)(1)', '<p>The AIP is <strong>70% of the change in the Greater Boston CPI-U</strong> (the Nov 2022 amendment cut it from 100% of CPI and eliminated the old tax-rate adjustment). The city publishes it each <strong>September 1</strong> for the following year. History: 2022 — 4.3% · 2023 — 7.0% · 2024 — 2.0% · 2025 — 2.5% · 2026 — 2.2% · 2027 — 2.6%. The editable table lives on the Overview tab.</p>'],
         ['New tenancy increase', '§6-234(b)(2)', '<p>On a change of tenancy the rent may rise by an additional <strong>5% of Base Rent</strong> — only if the prior tenant left <strong>voluntarily</strong>: no coercion, and no notice to quit or FED (eviction) action served. At most once per 12 months, and still inside the 10% cap.</p>'],
-        ['Banked rent', '§§6-234 / 6-235', '<p>Allowable increases you don\u2019t take are <strong>banked in dollars</strong>. Banked rent <strong>does not expire</strong>, carries across years, and must be <strong>reported at each annual registration</strong>. The year-by-year history in this app tracks beginning balance, earned, used, and ending balance per unit so the figure is auditable back to the 2020 base.</p>'],
+        ['Banked rent', '§§6-234 / 6-235', '<p>Allowable increases you don\u2019t take are <strong>banked in dollars</strong>. Banked rent <strong>does not expire</strong>, carries across years, and must be <strong>reported at each annual registration</strong>. In this app the banked figures ride on the lease where each increase took effect — beginning balance, earned, used, and ending balance per lease — so the figure is auditable back to the 2020 base, and each year\u2019s registration figure is derived from the leases in the unit\u2019s annual view.</p>'],
         ['Rent Board fair return', '§6-234', '<p>An increase beyond the formula requires a Rent Board application, decided <strong>only</strong> under the Maintenance of Net Operating Income (MNOI) method — market-rent and capital-improvement methods are not permitted. The landlord bears the burden of proof. Tenants may appeal an increase to the Rent Board, and tenant unions may file collectively.</p>'],
         ['Increase notices', '§6-236', '<p>Written, signed, and given <strong>at least 90 days</strong> before the effective date. The notice must state: the tenancy start date, the effective date, the new amount, the banked rent remaining unused, and the justification for the increase. <strong>A defective notice is void.</strong> Use the calculator\u2019s notice panel to get the deadline and checklist.</p>'],
         ['Termination & reimbursements', '§6-237', '<p>No-cause termination requires <strong>90 days\u2019 notice</strong>; termination for cause, <strong>7 days</strong>. Short notice triggers a relocation reimbursement: <strong>60–89 days = one month\u2019s rent; 30–59 days = two months\u2019 rent</strong>.</p>'],
@@ -1462,7 +1608,7 @@
         ['Annual registration', '§6-151(c)', '<p>Every unit must be registered with the city <strong>every year</strong> — <strong>$55 per unit per year, due December 31</strong>. The registration record must include: current rent; the increase over the prior year and its justification; banked rent; deposits; and beds, baths, and kitchen for the unit.</p>']
       ];
       el.innerHTML = '<div class="card"><h2>Portland rent control — the rules as built into this app</h2>' +
-        '<p class="sub">City of Portland Code of Ordinances, Chapter 6, Articles XII–XIII (§§6-230–6-263), as amended by the November 2022 referendum (Question C). Every validation in the calculator, year history, and compliance checks comes from these sections.</p>' +
+        '<p class="sub">City of Portland Code of Ordinances, Chapter 6, Articles XII–XIII (§§6-230–6-263), as amended by the November 2022 referendum (Question C). Every validation in the calculator, lease history, and compliance checks comes from these sections.</p>' +
         '<div class="form-actions"><a class="btn primary" href="' + esc(LINK.statute) + '" target="_blank" rel="noopener">Read the statute — Nov 2022 amendment (city-hosted)</a>' +
         '<a class="btn" href="' + esc(LINK.housingSafety) + '" target="_blank" rel="noopener">Housing Safety &amp; Rent Control</a>' +
         '<a class="btn" href="' + esc(LINK.rentControlPage) + '" target="_blank" rel="noopener">Rent Control &amp; Rental Housing Rights</a>' +
@@ -1476,10 +1622,10 @@
     function renderData() {
       ensureStateShape();
       var el = $('#view-data');
-      var counts = state.properties.length + ' properties · ' + state.units.length + ' units · ' + state.years.length + ' year records · ' + state.docRecords.length + ' document records · ' + state.tasks.length + ' tasks';
+      var counts = state.properties.length + ' properties · ' + state.units.length + ' units · ' + (state.leases || []).length + ' leases · ' + state.docRecords.length + ' document records · ' + state.tasks.length + ' tasks';
       el.innerHTML =
       '<div class="grid c2"><div class="card"><h2>Your rentals file</h2>' +
-      '<p class="sub">Everything in this app — properties, units, per-year rent and banked history, registrations, document links and delivery records, tasks, and the AIP table — is one JSON document, SetBook-style. <strong>Save JSON</strong> prompts you to choose where to save — pick the file you saved or loaded last time to overwrite it in place, or choose a new location and name. <strong>Load JSON</strong> validates a file before anything is replaced, and your current data stays put if the file is invalid. Keep the file with your other property records and save after a working session.</p>' +
+      '<p class="sub">Everything in this app — properties, units, leases with their rent and banked figures, annual registrations, document links and delivery records, tasks, and the AIP table — is one JSON document, SetBook-style. Files saved by the older year-record version still load: each year record is converted to a lease spanning that year (end date set to Dec 31 — check it and correct it to the real lease end), and nothing is discarded. <strong>Save JSON</strong> prompts you to choose where to save — pick the file you saved or loaded last time to overwrite it in place, or choose a new location and name. <strong>Load JSON</strong> validates a file before anything is replaced, and your current data stays put if the file is invalid. Keep the file with your other property records and save after a working session.</p>' +
       '<div class="kv"><div><div class="k">Current file</div><div class="val">' + esc(ui.fileName || 'Untitled rentals file') + '</div></div>' +
       '<div><div class="k">Status</div><div class="val">' + (ui.dirty ? 'Unsaved changes' : 'Saved') + '</div></div>' +
       '<div><div class="k">Contents</div><div class="val">' + counts + '</div></div></div>' +
@@ -1584,7 +1730,7 @@
       ensureStateShape();
       savedFileHandle = handle || null;
       ui.fileName = fileName; ui.dirty = false;
-      ui.unitId = null; ui.editYearId = null; ui.yearFormOpen = false; ui.editDocId = null;
+      ui.unitId = null; ui.editLeaseId = null; ui.leaseFormOpen = false; ui.editDocId = null;
       toast('Loaded ' + fileName + ' — previous data kept as a snapshot under Data & JSON.');
       render();
     }
@@ -1632,9 +1778,9 @@
       askConfirm('Start a new file?', 'The new file starts fresh with a single default property, “Property #1”. Your current data will be kept as a restorable snapshot in this tab, but save a JSON copy first if you need it outside the app.', 'Start new file').then(function (ok) {
         if (!ok) return;
         ui.snapshot = clone(state); ui.snapshotName = ui.fileName || 'previous data';
-        state = { format: FILE_FORMAT, version: FILE_VERSION, landlord: '', properties: [defaultProperty()], units: [], years: [], tasks: [], aip: seedState().aip, docs: defaultDocs(), docRecords: [] };
+        state = { format: FILE_FORMAT, version: FILE_VERSION, landlord: '', properties: [defaultProperty()], units: [], leases: [], registrations: [], years: [], tasks: [], aip: seedState().aip, docs: defaultDocs(), docRecords: [], _migratedV2: true };
         savedFileHandle = null;
-        ui.fileName = null; ui.unitId = null; ui.editYearId = null; ui.yearFormOpen = false;
+        ui.fileName = null; ui.unitId = null; ui.editLeaseId = null; ui.leaseFormOpen = false;
         markDirty(); toast('New file started — rename “Property #1” to get going.'); render();
       });
     }
