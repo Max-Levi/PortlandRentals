@@ -354,20 +354,22 @@
     var FILE_FORMAT = 'portland-rentals-manager';
     var FILE_VERSION = 1;
 
+    function defaultProperty() {
+      return { id: uid(), name: 'Property #1', address: '', city: 'Portland', state: 'ME', zip: '',
+        ownerOccupied: 'unknown', licenseNo: '', notes: '' };
+    }
+
     function seedState() {
       return {
         format: FILE_FORMAT,
         version: FILE_VERSION,
         landlord: '',
-        properties: [
-          { id: uid(), name: '63 Kellogg', address: '63 Kellogg St', city: 'Portland', state: 'ME', zip: '04101',
-            ownerOccupied: 'unknown', licenseNo: '', notes: 'East End. Unit count, owner-occupancy, and whether the Dec 2026 city registration is a renewal or first-time filing still to confirm.' }
-        ],
+        properties: [ defaultProperty() ],
         units: [],
         years: [],
         tasks: [
-          { id: uid(), title: 'Give tenants the updated lease + Rental Housing Rights document, and file the signed acknowledgement', due: '2026-11-30', propertyName: '63 Kellogg', done: false, notes: 'Rights-document acknowledgement must be kept for 3 years (§6-238).' },
-          { id: uid(), title: 'File annual rental registration with the City of Portland — every unit, $55/unit', due: '2026-12-31', propertyName: '63 Kellogg', done: false, notes: 'Registration record must include current rent, increase vs. prior year + justification, banked rent, deposits, and beds/baths/kitchen for each unit (§6-151(c)).' }
+          { id: uid(), title: 'Give tenants the updated lease + Rental Housing Rights document, and file the signed acknowledgement', due: '2026-11-30', propertyName: 'Property #1', done: false, notes: 'Rights-document acknowledgement must be kept for 3 years (§6-238).' },
+          { id: uid(), title: 'File annual rental registration with the City of Portland — every unit, $55/unit', due: '2026-12-31', propertyName: 'Property #1', done: false, notes: 'Registration record must include current rent, increase vs. prior year + justification, banked rent, deposits, and beds/baths/kitchen for each unit (§6-151(c)).' }
         ],
         aip: [
           { year: 2022, pct: 4.3 }, { year: 2023, pct: 7.0 }, { year: 2024, pct: 2.0 },
@@ -389,6 +391,10 @@
       snapshot: null,        // state copy taken before a Load replaced it
       snapshotName: ''
     };
+    // Handle for the file the user last saved to or loaded from, via the
+    // File System Access API. Kept in memory only for this session so the
+    // next Save picker can start at that file and overwrite it in place.
+    var savedFileHandle = null;
     var calc = {
       unitId: '', rent: '', base: '', banked: '', year: new Date().getFullYear() + 1,
       newTenancy: false, voluntary: false, bankedUse: '', proposed: '',
@@ -652,7 +658,7 @@
       });
 
       h += '<div class="card"><h3>Add a property</h3><form id="propAddForm"><div class="form-grid">' +
-        '<div><label>Property name</label><input name="name" required placeholder="e.g. 63 Kellogg"></div>' +
+        '<div><label>Property name</label><input name="name" required placeholder="e.g. Property #1"></div>' +
         '<div><label>Street address</label><input name="address"></div>' +
         '<div><label>City</label><input name="city" value="Portland"></div>' +
         '<div><label>State</label><input name="state" value="ME"></div>' +
@@ -1301,24 +1307,24 @@
       var counts = state.properties.length + ' properties · ' + state.units.length + ' units · ' + state.years.length + ' year records · ' + state.docRecords.length + ' document records · ' + state.tasks.length + ' tasks';
       el.innerHTML =
       '<div class="grid c2"><div class="card"><h2>Your rentals file</h2>' +
-      '<p class="sub">Everything in this app — properties, units, per-year rent and banked history, registrations, document links and delivery records, tasks, and the AIP table — is one JSON document, SetBook-style. <strong>Save JSON</strong> downloads it; <strong>Load JSON</strong> validates a file before anything is replaced, and your current data stays put if the file is invalid. Keep the file with your other property records and save after a working session.</p>' +
+      '<p class="sub">Everything in this app — properties, units, per-year rent and banked history, registrations, document links and delivery records, tasks, and the AIP table — is one JSON document, SetBook-style. <strong>Save JSON</strong> prompts you to choose where to save — pick the file you saved or loaded last time to overwrite it in place, or choose a new location and name. <strong>Load JSON</strong> validates a file before anything is replaced, and your current data stays put if the file is invalid. Keep the file with your other property records and save after a working session.</p>' +
       '<div class="kv"><div><div class="k">Current file</div><div class="val">' + esc(ui.fileName || 'Untitled rentals file') + '</div></div>' +
       '<div><div class="k">Status</div><div class="val">' + (ui.dirty ? 'Unsaved changes' : 'Saved') + '</div></div>' +
       '<div><div class="k">Contents</div><div class="val">' + counts + '</div></div></div>' +
       '<div class="form-actions"><button class="btn primary" type="button" id="dSave">Save JSON</button>' +
       '<button class="btn" type="button" id="dLoad">Load JSON</button>' +
-      '<button class="btn danger" type="button" id="dNew">New empty file</button></div>' +
+      '<button class="btn danger" type="button" id="dNew">New file</button></div>' +
       (ui.snapshot ? '<div class="alert blue" style="margin-top:.9rem"><p><span class="t">Snapshot available.</span> Before the last Load' + (ui.snapshotName ? ' of "' + esc(ui.snapshotName) + '"' : '') + ', a copy of your previous data was kept in this tab.</p><div class="form-actions"><button class="btn small" type="button" id="dRestore">Restore pre-load snapshot</button></div></div>' : '') +
       '<hr class="divider"><form id="landlordForm"><div><label>Landlord / owner name <span class="hint">— stored in the file, handy for notices</span></label><input name="landlord" value="' + esc(state.landlord || '') + '"></div>' +
       '<div class="form-actions"><button class="btn small" type="submit">Save name</button></div></form>' +
       '<hr class="divider"><h3>Deploying this app</h3>' +
       '<p class="sub">The app is a single self-contained HTML file with no server or account — the same shape as SetBook — so it can be hosted as-is on GitHub Pages (repo <span class="num">Max-Levi/PortlandRentals</span>) and your JSON file stays on your own machine.</p>' +
       '</div>' +
-      '<div class="card"><h2>File preview</h2><p class="sub">Exactly what Save JSON downloads.</p>' +
+      '<div class="card"><h2>File preview</h2><p class="sub">Exactly what Save JSON writes to the file you choose.</p>' +
       '<pre class="num" style="white-space:pre-wrap;word-break:break-word;max-height:34rem;overflow:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:.8rem;font-size:.78rem">' + esc(JSON.stringify(state, null, 2)) + '</pre></div></div>';
 
       $('#dSave', el).addEventListener('click', saveJSON);
-      $('#dLoad', el).addEventListener('click', function () { $('#fileInput').click(); });
+      $('#dLoad', el).addEventListener('click', loadJSON);
       $('#dNew', el).addEventListener('click', newFile);
       var rs = $('#dRestore', el);
       if (rs) rs.addEventListener('click', function () {
@@ -1334,20 +1340,64 @@
     }
 
     /* ================= JSON save / load ================= */
-    function saveJSON() {
+    var JSON_PICKER_TYPES = [{ description: 'Portland Rentals JSON file', accept: { 'application/json': ['.json'] } }];
+
+    // Save always prompts for a location (File System Access API). The
+    // picker is pre-filled with the current file name and starts at the
+    // last saved/loaded file, so choosing that same file overwrites it
+    // in place — the browser asks to confirm the overwrite. Browsers
+    // without the picker (Firefox, Safari, sandboxed previews) fall back
+    // to a normal download with the same suggested name.
+    async function saveJSON() {
       ensureStateShape();
       var payload = clone(state);
       payload.format = FILE_FORMAT; payload.version = FILE_VERSION;
-      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      var text = JSON.stringify(payload, null, 2);
+      var blob = new Blob([text], { type: 'application/json' });
+      var suggestedName = ui.fileName || ('portland-rentals-' + todayISO() + '.json');
+      if (!/\.json$/i.test(suggestedName)) suggestedName += '.json';
+
+      if (typeof window.showSaveFilePicker === 'function') {
+        var handle = null;
+        try {
+          var opts = { suggestedName: suggestedName, types: JSON_PICKER_TYPES };
+          if (savedFileHandle) opts.startIn = savedFileHandle;
+          try {
+            handle = await window.showSaveFilePicker(opts);
+          } catch (firstErr) {
+            if (firstErr && firstErr.name === 'AbortError') throw firstErr;
+            // startIn with a stale handle can throw in some browsers — retry plain.
+            delete opts.startIn;
+            handle = await window.showSaveFilePicker(opts);
+          }
+          var writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          savedFileHandle = handle;
+          ui.fileName = handle.name || suggestedName;
+          ui.dirty = false; paintFileChip();
+          toast('Saved ' + ui.fileName);
+          if (ui.tab === 'data') renderData();
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            toast('Save cancelled — no file was written.');
+            return;
+          }
+          // Picker blocked (e.g. sandboxed preview) — fall through to download.
+        }
+      }
+      // Fallback: classic download. The browser may still show its own
+      // save dialog depending on its download settings.
       var a = document.createElement('a');
-      var name = 'portland-rentals-' + todayISO() + '.json';
-      a.href = URL.createObjectURL(blob); a.download = name;
+      a.href = URL.createObjectURL(blob); a.download = suggestedName;
       document.body.appendChild(a); a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
-      ui.fileName = name; ui.dirty = false; paintFileChip();
-      toast('Saved ' + name);
+      ui.fileName = suggestedName; ui.dirty = false; paintFileChip();
+      toast('Saved ' + suggestedName);
       if (ui.tab === 'data') renderData();
     }
+
     function validateLoaded(obj) {
       if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return 'That file is not a JSON object.';
       if (obj.format && obj.format !== FILE_FORMAT) return 'That file belongs to a different app (format: ' + obj.format + ').';
@@ -1355,9 +1405,18 @@
       if (obj.version && Number(obj.version) > FILE_VERSION) return 'That file was written by a newer version of this app (v' + obj.version + ').';
       return null;
     }
-    $('#fileInput').addEventListener('change', function (e) {
-      var file = e.target.files && e.target.files[0];
-      e.target.value = '';
+
+    function applyLoadedFile(obj, fileName, handle) {
+      ui.snapshot = clone(state); ui.snapshotName = ui.fileName || 'previous data';
+      state = obj; state.format = FILE_FORMAT; if (!state.version) state.version = FILE_VERSION;
+      ensureStateShape();
+      savedFileHandle = handle || null;
+      ui.fileName = fileName; ui.dirty = false;
+      ui.unitId = null; ui.editYearId = null; ui.yearFormOpen = false; ui.editDocId = null;
+      toast('Loaded ' + fileName + ' — previous data kept as a snapshot under Data & JSON.');
+      render();
+    }
+    function readAndLoadFile(file, handle) {
       if (!file) return;
       var reader = new FileReader();
       reader.onload = function () {
@@ -1366,28 +1425,49 @@
         catch (err) { toast('Could not load: that file is not valid JSON. Your current data is unchanged.'); return; }
         var problem = validateLoaded(obj);
         if (problem) { toast('Could not load: ' + problem + ' Your current data is unchanged.'); return; }
-        ui.snapshot = clone(state); ui.snapshotName = ui.fileName || 'previous data';
-        state = obj; state.format = FILE_FORMAT; if (!state.version) state.version = FILE_VERSION;
-        ensureStateShape();
-        ui.fileName = file.name; ui.dirty = false;
-        ui.unitId = null; ui.editYearId = null; ui.yearFormOpen = false; ui.editDocId = null;
-        toast('Loaded ' + file.name + ' — previous data kept as a snapshot under Data & JSON.');
-        render();
+        applyLoadedFile(obj, file.name, handle || null);
       };
       reader.onerror = function () { toast('Could not read that file. Your current data is unchanged.'); };
       reader.readAsText(file);
+    }
+
+    // Load via the file-open picker when available so the chosen file's
+    // handle is remembered — the next Save then starts at that file and
+    // can overwrite it directly. Falls back to the hidden file input.
+    async function loadJSON() {
+      if (typeof window.showOpenFilePicker === 'function') {
+        try {
+          var handles = await window.showOpenFilePicker({ types: JSON_PICKER_TYPES, multiple: false });
+          if (!handles || !handles.length) return;
+          var file = await handles[0].getFile();
+          readAndLoadFile(file, handles[0]);
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          // Picker blocked — fall through to the file input.
+        }
+      }
+      $('#fileInput').click();
+    }
+
+    $('#fileInput').addEventListener('change', function (e) {
+      var file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      readAndLoadFile(file, null);
     });
     function newFile() {
-      askConfirm('Start a new, empty file?', 'Your current data will be kept as a restorable snapshot in this tab, but save a JSON copy first if you need it outside the app.', 'Start new file').then(function (ok) {
+      askConfirm('Start a new file?', 'The new file starts fresh with a single default property, “Property #1”. Your current data will be kept as a restorable snapshot in this tab, but save a JSON copy first if you need it outside the app.', 'Start new file').then(function (ok) {
         if (!ok) return;
         ui.snapshot = clone(state); ui.snapshotName = ui.fileName || 'previous data';
-        state = { format: FILE_FORMAT, version: FILE_VERSION, landlord: '', properties: [], units: [], years: [], tasks: [], aip: seedState().aip, docs: defaultDocs(), docRecords: [] };
+        state = { format: FILE_FORMAT, version: FILE_VERSION, landlord: '', properties: [defaultProperty()], units: [], years: [], tasks: [], aip: seedState().aip, docs: defaultDocs(), docRecords: [] };
+        savedFileHandle = null;
         ui.fileName = null; ui.unitId = null; ui.editYearId = null; ui.yearFormOpen = false;
-        markDirty(); toast('New empty file started.'); render();
+        markDirty(); toast('New file started — rename “Property #1” to get going.'); render();
       });
     }
     $('#saveBtnTop').addEventListener('click', saveJSON);
-    $('#loadBtnTop').addEventListener('click', function () { $('#fileInput').click(); });
+    $('#loadBtnTop').addEventListener('click', loadJSON);
     window.addEventListener('beforeunload', function (e) { if (ui.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
     /* ================= init ================= */
