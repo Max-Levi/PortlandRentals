@@ -246,6 +246,21 @@
         z-index: 90; max-width: calc(100vw - 2rem); text-align: center;
       }
       #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      .doccheck { border:1px solid var(--line); border-radius:8px; padding:.65rem .75rem; margin-bottom:.5rem; background:var(--surface-2); }
+      .doccheck.done { border-color:var(--brand); background:var(--brand-soft); }
+      .doccheck.cond { border-style:dashed; }
+      .doccheck .dc-head { display:flex; gap:.6rem; align-items:flex-start; }
+      .doccheck input[type="checkbox"] { width:1.2rem; height:1.2rem; margin-top:.15rem; accent-color:var(--brand); flex:none; }
+      .linkrow { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin-top:.45rem; font-size:.86rem; }
+      .linktag { font-size:.72rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:.12rem .45rem; border-radius:999px; border:1px solid var(--line-strong); color:var(--ink-2); white-space:nowrap; }
+      .linktag.official { background:var(--blue-bg); border-color:transparent; }
+      .linktag.mine { background:var(--amber-bg); border-color:var(--amber-line); }
+      .mydoc-form { display:flex; gap:.45rem; flex-wrap:wrap; margin-top:.5rem; padding:.55rem; border:1px solid var(--amber-line); background:var(--amber-bg); border-radius:8px; }
+      .mydoc-form.highlight { outline:2px solid var(--brand); outline-offset:1px; }
+      .mydoc-form input { flex:1; min-width:200px; background:var(--surface); }
+      .hint-err { color:var(--red); font-size:.82rem; font-weight:600; }
+      .notreq { font-size:.88rem; color:var(--ink-2); padding:.3rem 0; border-bottom:1px dotted var(--line); }
+      .notreq:last-child { border-bottom:0; }
       .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
       footer.foot { max-width: 1180px; margin: 0 auto; padding: 0 1rem 2.5rem; color: var(--ink-3); font-size: .85rem; }
       footer.foot a { color: var(--brand); }
@@ -356,7 +371,11 @@
 
     function defaultProperty() {
       return { id: uid(), name: 'Property #1', address: '', city: 'Portland', state: 'ME', zip: '',
-        ownerOccupied: 'unknown', licenseNo: '', notes: '' };
+        ownerOccupied: 'unknown', licenseNo: '', notes: '', pre1978: 'unknown', yearBuilt: '' };
+    }
+    function validHttpUrl(s) {
+      if (!s) return true;
+      try { var u = new URL(String(s).trim()); return u.protocol === 'http:' || u.protocol === 'https:'; } catch (e) { return false; }
     }
 
     function seedState() {
@@ -387,6 +406,9 @@
       editUnitId: null,
       editPropId: null,
       fileName: null,
+      editYearDocLink: null,
+      focusDocLink: null,
+      editDocRecLink: null,
       dirty: false,
       snapshot: null,        // state copy taken before a Load replaced it
       snapshotName: ''
@@ -547,9 +569,9 @@
       var aipSorted = state.aip.slice().sort(function (a, b) { return a.year - b.year; });
       h += '<div class="card"><h2>Allowable Increase Percentage</h2>' +
         '<p class="sub">AIP = 70% of the Greater Boston CPI-U change, published by the city each Sept 1 for the following year (§6-234). Edit a figure if the city publishes a correction.</p>' +
-        '<div class="tablewrap"><table class="ledger"><thead><tr><th>Year</th><th class="r">AIP</th><th class="r">On $1,500 rent</th></tr></thead><tbody>' +
+        '<div class="tablewrap"><table class="ledger"><thead><tr><th>Year</th><th class="r">AIP</th></tr></thead><tbody>' +
         aipSorted.map(function (a) {
-          return '<tr><td class="num">' + a.year + '</td><td class="r"><input class="num" style="width:6.5rem;text-align:right" type="number" step="0.1" min="0" value="' + a.pct + '" data-aip-year="' + a.year + '" aria-label="AIP for ' + a.year + '"> %</td><td class="r num">' + money(1500 * a.pct / 100) + '/mo</td></tr>';
+          return '<tr><td class="num">' + a.year + '</td><td class="r"><input class="num" style="width:6.5rem;text-align:right" type="number" step="0.1" min="0" value="' + a.pct + '" data-aip-year="' + a.year + '" aria-label="AIP for ' + a.year + '"> %</td></tr>';
         }).join('') +
         '</tbody></table></div>' +
         '<form id="aipAddForm" class="form-actions"><input style="max-width:8rem" type="number" name="year" placeholder="Year" min="2020" max="2100" required aria-label="New AIP year"><input style="max-width:8rem" type="number" name="pct" placeholder="AIP %" step="0.1" min="0" required aria-label="New AIP percent"><button class="btn small" type="submit">Add year</button></form>' +
@@ -615,6 +637,7 @@
           '<h2 style="margin-bottom:.1rem">' + esc(p.name) + '</h2>' +
           '<div class="sub">' + esc([p.address, p.city, p.state, p.zip].filter(Boolean).join(', ')) +
           (p.licenseNo ? ' · City license/registration no. ' + esc(p.licenseNo) : '') +
+          (p.pre1978 === 'yes' ? ' · Built before 1978 — lead documents apply' : (p.pre1978 === 'no' ? ' · Built 1978 or later — no lead documents' : ' · Pre-1978 status not recorded')) +
           (p.ownerOccupied && p.ownerOccupied !== 'unknown' ? ' · Owner-occupied: ' + esc(p.ownerOccupied) : '') + '</div>' +
           (p.notes ? '<div class="sub" style="margin-top:.3rem">' + esc(p.notes) + '</div>' : '') +
           '</div>' +
@@ -631,6 +654,8 @@
             '<div><label>Owner-occupied?</label><select name="ownerOccupied">' +
               ['unknown', 'yes', 'no'].map(function (v) { return '<option value="' + v + '"' + (p.ownerOccupied === v ? ' selected' : '') + '>' + (v === 'unknown' ? 'Not recorded' : (v === 'yes' ? 'Yes' : 'No')) + '</option>'; }).join('') + '</select></div>' +
             '<div><label>City license / registration no.</label><input name="licenseNo" value="' + esc(p.licenseNo) + '"></div>' +
+            '<div><label>Built before 1978? <span class="hint">— decides if lead documents are required</span></label><select name="pre1978">' + [['unknown','Not recorded'],['yes','Yes — pre-1978 (lead docs apply)'],['no','No — built 1978 or later']].map(function (v) { return '<option value="' + v[0] + '"' + ((p.pre1978 || 'unknown') === v[0] ? ' selected' : '') + '>' + v[1] + '</option>'; }).join('') + '</select></div>' +
+            '<div><label>Year built</label><input name="yearBuilt" type="number" min="1600" max="2100" value="' + esc(p.yearBuilt || '') + '"></div>' +
             '<div class="span2"><label>Notes</label><input name="notes" value="' + esc(p.notes) + '"></div>' +
             '</div><div class="form-actions"><button class="btn primary" type="submit">Save property</button></div></form>';
         }
@@ -664,6 +689,8 @@
         '<div><label>State</label><input name="state" value="ME"></div>' +
         '<div><label>ZIP</label><input name="zip"></div>' +
         '<div><label>Owner-occupied?</label><select name="ownerOccupied"><option value="unknown">Not recorded</option><option value="yes">Yes</option><option value="no">No</option></select></div>' +
+        '<div><label>Built before 1978?</label><select name="pre1978"><option value="unknown">Not recorded</option><option value="yes">Yes — pre-1978</option><option value="no">No</option></select></div>' +
+        '<div><label>Year built</label><input name="yearBuilt" type="number" min="1600" max="2100"></div>' +
         '</div><div class="form-actions"><button class="btn primary" type="submit">Add property</button></div></form></div>';
 
       /* selected unit detail */
@@ -715,11 +742,11 @@
       }
 
       h += '<hr class="divider"><h3>Year-by-year history</h3>' +
-        '<p class="sub">One record per unit per year — this is the audit trail behind the banked-rent math and each year\u2019s city registration. Banked end = banked beginning + earned − used.</p>';
+        '<p class="sub">One record per unit per year — this is the audit trail behind the banked-rent math and each year\u2019s city registration. Banked end = banked beginning + earned − used. Each year record also carries its own <strong>document checklist</strong>: set the lease event (new tenants, renewal, or no turnover) and lease start date on the record, and the checklist shows only the documents required that year — check each off and, if you have it, store a “My document” link to your signed copy for that year.</p>';
 
       if (!ys.length) h += '<div class="empty"><p>No year records for this unit yet. Add the earliest year you have (2020 base year onward) and work forward — each year\u2019s banked beginning should match the prior year\u2019s banked end.</p></div>';
 
-      ys.forEach(function (y) { h += yearCardHTML(y); });
+      ys.forEach(function (y) { h += yearCardHTML(y, u); });
 
       h += '<div style="margin-top:.9rem"><button class="btn" type="button" data-year-new="' + u.id + '">' + (ui.yearFormOpen && !ui.editYearId ? 'Close form' : '+ Add a year record') + '</button></div>';
       if (ui.yearFormOpen) h += yearFormHTML(u, ui.editYearId ? state.years.filter(function (x) { return x.id === ui.editYearId; })[0] : null);
@@ -731,7 +758,38 @@
       return map[v] || v;
     }
 
-    function yearCardHTML(y) {
+    function yearChecklistHTML(u, y) {
+      if (!u) return '';
+      ensureStateShape();
+      var info = getYearDocRequirements(u, y);
+      var t = info.turnover;
+      var actionable = info.list.filter(function (r) { return r.status === 'required' || r.status === 'conditional'; });
+      var notReq = info.list.filter(function (r) { return r.status === 'not-required'; });
+      var doneCount = actionable.filter(function (r) { return checkStateFor(y, r.docId).done; }).length;
+      var h = '<div style="margin-top:.85rem;border-top:1px solid var(--line);padding-top:.75rem"><div class="rowline"><h3 style="font-size:.98rem;margin:0">Documents needed in ' + y.year + '</h3>' +
+        '<span class="pill ' + (t.isTurnover ? 'blue' : '') + '">' + esc(t.label) + '</span>' +
+        (actionable.length ? '<span class="pill ' + (doneCount === actionable.length ? 'green' : 'amber') + '">' + doneCount + ' of ' + actionable.length + ' done</span>' : '<span class="pill green">No packet required</span>') + '</div>' +
+        '<p class="sub" style="margin:.35rem 0 .6rem">' + esc(t.reason) + ' Required documents are worked out from the lease event / tenant change for this year' + (y.leaseStartDate ? ' (lease from ' + fmtDate(y.leaseStartDate) + ')' : '') + ' and, for lead documents, whether the property is pre-1978. Edit this year record to change the lease event.</p>';
+      if (!actionable.length) h += '<p class="sub">No tenant documents to check off this year. Keep the Rights document posted in a common area and file the annual registration.</p>';
+      actionable.forEach(function (r) {
+        var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0] || { name: r.docId, url: '', urlLabel: '' };
+        var cs = checkStateFor(y, r.docId);
+        var key = y.id + ':' + r.docId;
+        var isEditing = ui.editYearDocLink === key;
+        var isFocus = ui.focusDocLink === key;
+        h += '<div class="doccheck' + (cs.done ? ' done' : '') + (r.status === 'conditional' ? ' cond' : '') + '"><div class="dc-head"><input type="checkbox" data-year-doc-check="' + key + '"' + (cs.done ? ' checked' : '') + ' aria-label="Check off ' + esc(doc.name) + ' for ' + y.year + '"><div class="grow"><div style="font-weight:700">' + esc(doc.name) + (r.status === 'conditional' ? ' <span class="pill amber">If pre-1978</span>' : '') + '</div>' +
+          '<div class="sub">' + esc(r.reason) + '</div>' +
+          '<div class="linkrow"><span class="linktag official">Official source</span>' + (doc.url ? '<a href="' + esc(doc.url) + '" target="_blank" rel="noopener">' + esc(doc.urlLabel || 'Open official source') + '</a>' : '<span class="muted">No official form — landlord-drafted / your own document</span>') + '</div>' +
+          myDocAreaHTML({ url: cs.myDocUrl, isEditing: isEditing, isFocus: isFocus && !cs.myDocUrl, editAttr: 'data-year-doc-link-edit="' + key + '"', saveAttr: 'data-year-doc-link-form="' + key + '"', clearAttr: 'data-year-doc-link-clear="' + key + '"' }) +
+          '</div></div></div>';
+      });
+      if (notReq.length) {
+        h += '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-weight:600;padding:.3rem 0">Not required in ' + y.year + ' (' + notReq.length + ')</summary>' + notReq.map(function (r) { var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0]; return '<div class="notreq"><strong>' + esc(doc ? doc.name : r.docId) + '</strong> — ' + esc(r.reason) + '</div>'; }).join('') + '</details>';
+      }
+      h += '</div>';
+      return h;
+    }
+    function yearCardHTML(y, unit) {
       var be = bankedEnd(y);
       var aip = y.aipPct !== '' && y.aipPct != null ? y.aipPct : aipFor(y.year);
       function kv(k, v) { return '<div><div class="k">' + k + '</div><div class="val">' + v + '</div></div>'; }
@@ -756,12 +814,13 @@
         kv('Registration', y.regFiled ? 'Filed ' + fmtDate(y.regDate) + ' · fee ' + money(num(y.regFee)) : 'Not filed') +
         kv('Deposit held', money(num(y.deposit))) +
         kv('Rights ack date', y.rightsAck ? fmtDate(y.rightsAckDate) : '—') +
-        '</div>' + (y.notes ? '<div class="sub" style="margin-top:.5rem">' + esc(y.notes) + '</div>' : '') + '</div>';
+        (y.leaseStartDate ? kv('Lease start / turnover', fmtDate(y.leaseStartDate)) : '') +
+        '</div>' + (y.notes ? '<div class="sub" style="margin-top:.5rem">' + esc(y.notes) + '</div>' : '') + yearChecklistHTML(unit, y) + '</div>';
     }
 
     function yearFormHTML(u, y) {
       var isNew = !y;
-      y = y || { year: new Date().getFullYear(), tenant: '', rent: '', aipPct: '', incAip: '', incNewTenancy: '', incBanked: '', bankedBegin: '', bankedEarned: '', bankedUsed: '', noticeDate: '', effectiveDate: '', regFiled: false, regDate: '', regFee: 55, deposit: '', rightsAck: false, rightsAckDate: '', notes: '' };
+      y = y || { year: new Date().getFullYear(), tenant: '', rent: '', aipPct: '', incAip: '', incNewTenancy: '', incBanked: '', bankedBegin: '', bankedEarned: '', bankedUsed: '', noticeDate: '', effectiveDate: '', regFiled: false, regDate: '', regFee: 55, deposit: '', rightsAck: false, rightsAckDate: '', notes: '', leaseEvent: '', leaseStartDate: '', checklist: {} };
       if (isNew) {
         var prev = latestYear(u.id);
         if (prev) { var be = bankedEnd(prev); if (be != null) y.bankedBegin = be; y.year = prev.year + 1; }
@@ -773,6 +832,8 @@
         '<h3>' + (isNew ? 'Add year record' : 'Edit ' + y.year + ' record') + '</h3><div class="form-grid">' +
         f('Year', 'year', 'number', y.year) +
         f('Tenant name(s)', 'tenant', 'text', y.tenant) +
+        '<div><label>Lease event this year <span class="hint">— drives the document checklist below</span></label><select name="leaseEvent">' + [['', 'Auto — work it out from tenant change / lease date'], ['new-tenancy', 'New tenants moved in'], ['renewal', 'Lease renewed — same tenants'], ['continuing', 'No lease turnover this year'], ['vacant', 'Vacant — no tenancy']].map(function (o) { return '<option value="' + o[0] + '"' + ((y.leaseEvent || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
+        f('Lease start / turnover date', 'leaseStartDate', 'date', y.leaseStartDate, '— when the lease for this year began') +
         f('Rent charged ($/mo)', 'rent', 'number', y.rent) +
         f('AIP % that year', 'aipPct', 'number', y.aipPct, '— blank uses the AIP table') +
         f('Increase: AIP portion ($)', 'incAip', 'number', y.incAip) +
@@ -811,13 +872,13 @@
       }); });
       $$('[data-prop-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
         e.preventDefault(); var p = propById(form.getAttribute('data-prop-form')); if (!p) return;
-        ['name', 'address', 'city', 'state', 'zip', 'ownerOccupied', 'licenseNo', 'notes'].forEach(function (k) { p[k] = form[k].value.trim(); });
+        ['name', 'address', 'city', 'state', 'zip', 'ownerOccupied', 'licenseNo', 'notes', 'pre1978', 'yearBuilt'].forEach(function (k) { if (form[k]) p[k] = form[k].value.trim ? form[k].value.trim() : form[k].value; });
         ui.editPropId = null; markDirty(); toast('Property saved.'); renderUnits();
       }); });
       var paf = $('#propAddForm', el);
       if (paf) paf.addEventListener('submit', function (e) {
         e.preventDefault();
-        state.properties.push({ id: uid(), name: paf.name.value.trim(), address: paf.address.value.trim(), city: paf.city.value.trim(), state: paf.state.value.trim(), zip: paf.zip.value.trim(), ownerOccupied: paf.ownerOccupied.value, licenseNo: '', notes: '' });
+        state.properties.push({ id: uid(), name: paf.name.value.trim(), address: paf.address.value.trim(), city: paf.city.value.trim(), state: paf.state.value.trim(), zip: paf.zip.value.trim(), ownerOccupied: paf.ownerOccupied.value, licenseNo: '', notes: '', pre1978: paf.pre1978 ? paf.pre1978.value : 'unknown', yearBuilt: paf.yearBuilt ? paf.yearBuilt.value : '' });
         markDirty(); toast('Property added.'); renderUnits();
       });
       $$('[data-unit-add]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
@@ -866,6 +927,7 @@
           noticeDate: form.noticeDate.value, effectiveDate: form.effectiveDate.value,
           regFiled: form.regFiled.checked, regDate: form.regDate.value, regFee: form.regFee.value,
           deposit: form.deposit.value, rightsAck: form.rightsAck.checked, rightsAckDate: form.rightsAckDate.value,
+          leaseEvent: form.leaseEvent ? form.leaseEvent.value : '', leaseStartDate: form.leaseStartDate ? form.leaseStartDate.value : '',
           notes: form.notes.value.trim()
         };
         if (!rec.year) { toast('Enter a year for the record.'); return; }
@@ -876,11 +938,39 @@
           toast('Year record saved.');
         } else {
           if (state.years.some(function (x) { return x.unitId === unitId && x.year === rec.year; })) { toast('A ' + rec.year + ' record already exists for this unit — edit it instead.'); return; }
-          rec.id = uid(); rec.unitId = unitId; state.years.push(rec);
+          rec.id = uid(); rec.unitId = unitId; rec.checklist = {}; state.years.push(rec);
           toast(rec.year + ' record added.');
         }
         if (dep != null && rent != null && dep > rent) toast('Saved — but note: deposit exceeds the one-month cap.');
         ui.editYearId = null; ui.yearFormOpen = false; markDirty(); renderUnits();
+      }); });
+      /* per-year checklist wiring */
+      $$('[data-year-doc-check]', el).forEach(function (cb) { cb.addEventListener('change', function () {
+        var key = cb.getAttribute('data-year-doc-check'); var parts = key.split(':'); var yid = parts[0], docId = parts.slice(1).join(':');
+        var y = state.years.filter(function (x) { return x.id === yid; })[0]; if (!y) return;
+        if (!y.checklist) y.checklist = {}; if (!y.checklist[docId]) y.checklist[docId] = { done: false, givenDate: '', ackDate: '', myDocUrl: '' };
+        y.checklist[docId].done = cb.checked;
+        if (cb.checked && !y.checklist[docId].givenDate) y.checklist[docId].givenDate = todayISO();
+        /* sync legacy rights fields */
+        if (docId === 'rights') { y.rightsAck = cb.checked; if (cb.checked && y.checklist[docId].givenDate) y.rightsAckDate = y.checklist[docId].givenDate; }
+        ui.focusDocLink = (cb.checked && !y.checklist[docId].myDocUrl) ? key : null;
+        if (ui.focusDocLink) ui.editYearDocLink = null;
+        markDirty(); renderUnits();
+        if (ui.focusDocLink) { var inp = document.querySelector('[data-autofocus-link="1"]'); if (inp) { inp.focus(); inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+      }); });
+      $$('[data-year-doc-link-edit]', el).forEach(function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-year-doc-link-edit'); ui.editYearDocLink = ui.editYearDocLink === k ? null : k; ui.focusDocLink = null; renderUnits(); }); });
+      $$('[data-year-doc-link-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
+        e.preventDefault(); var key = form.getAttribute('data-year-doc-link-form'); var parts = key.split(':'); var yid = parts[0], docId = parts.slice(1).join(':');
+        var y = state.years.filter(function (x) { return x.id === yid; })[0]; if (!y) return;
+        var v = form.myDocUrl.value.trim();
+        if (v && !validHttpUrl(v)) { var err = form.querySelector('[data-link-err]'); if (err) { err.textContent = 'That does not look like an http(s) URL — paste the full link, starting with https://'; err.style.display = 'block'; } return; }
+        if (!y.checklist) y.checklist = {}; if (!y.checklist[docId]) y.checklist[docId] = { done: false, givenDate: '', ackDate: '', myDocUrl: '' };
+        y.checklist[docId].myDocUrl = v; ui.editYearDocLink = null; ui.focusDocLink = null; markDirty(); toast(v ? 'My document link saved.' : 'My document link cleared.'); renderUnits();
+      }); });
+      $$('[data-year-doc-link-clear]', el).forEach(function (b) { b.addEventListener('click', function () {
+        var key = b.getAttribute('data-year-doc-link-clear'); var parts = key.split(':'); var yid = parts[0], docId = parts.slice(1).join(':');
+        var y = state.years.filter(function (x) { return x.id === yid; })[0]; if (!y || !y.checklist || !y.checklist[docId]) return;
+        y.checklist[docId].myDocUrl = ''; ui.editYearDocLink = null; ui.focusDocLink = null; markDirty(); toast('My document link cleared.'); renderUnits();
       }); });
     }
 
@@ -951,6 +1041,68 @@
       if (!Array.isArray(state.docs) || !state.docs.length) state.docs = defaultDocs();
       if (!Array.isArray(state.docRecords)) state.docRecords = [];
       if (typeof state.landlord !== 'string') state.landlord = '';
+      state.properties.forEach(function (p) { if (p.pre1978 == null) p.pre1978 = 'unknown'; if (p.yearBuilt == null) p.yearBuilt = ''; });
+      state.years.forEach(function (y) {
+        if (!y.checklist || typeof y.checklist !== 'object' || Array.isArray(y.checklist)) y.checklist = {};
+        if (y.leaseEvent == null) y.leaseEvent = '';
+        if (y.leaseStartDate == null) y.leaseStartDate = '';
+      });
+      state.docRecords.forEach(function (r) { if (r.myDocUrl == null) r.myDocUrl = ''; });
+    }
+    /* ---- per-year document requirements ---- */
+    function prevYearRecord(unitId, year) {
+      var ys = state.years.filter(function (x) { return x.unitId === unitId && x.year < year; }).sort(function (a, b) { return b.year - a.year; });
+      return ys.length ? ys[0] : null;
+    }
+    function normTenant(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+    function determineTurnover(unit, y) {
+      var prev = prevYearRecord(unit.id, y.year);
+      if (y.leaseEvent === 'new-tenancy') return { type: 'new-tenancy', isTurnover: true, isNewTenant: true, label: 'New tenants moved in', reason: 'Lease turned over to new tenants this year — full start-of-tenancy packet required.' };
+      if (y.leaseEvent === 'renewal') return { type: 'renewal', isTurnover: true, isNewTenant: false, label: 'Lease renewed — same tenants', reason: 'Lease turned over / renewed this year — a new lease was signed, so the signing packet is required again.' };
+      if (y.leaseEvent === 'continuing') return { type: 'continuing', isTurnover: false, isNewTenant: false, label: 'No lease turnover', reason: 'No lease turnover this year and no new tenants — no new signing packet is required.' };
+      if (y.leaseEvent === 'vacant') return { type: 'vacant', isTurnover: false, isNewTenant: false, label: 'Vacant — no tenancy', reason: 'Unit was vacant this year — no tenant documents were required.' };
+      if (!prev) return { type: 'new-tenancy', isTurnover: true, isNewTenant: true, label: 'New tenants moved in (first record)', reason: 'First year on record for this unit — treated as a start of tenancy. Set the lease event in Edit if this was not a new tenancy.' };
+      if (normTenant(y.tenant) && normTenant(prev.tenant) && normTenant(y.tenant) !== normTenant(prev.tenant)) return { type: 'new-tenancy', isTurnover: true, isNewTenant: true, label: 'New tenants moved in', reason: 'Tenant changed from ' + prev.year + ' (' + prev.tenant + ') to this year — full start-of-tenancy packet required.' };
+      if (y.leaseStartDate && String(y.leaseStartDate).slice(0, 4) === String(y.year)) return { type: 'renewal', isTurnover: true, isNewTenant: false, label: 'Lease renewed — same tenants', reason: 'A lease start/turnover date falls in this year — signing packet required.' };
+      return { type: 'continuing', isTurnover: false, isNewTenant: false, label: 'No lease turnover detected', reason: 'Same tenant as ' + (prev ? prev.year : 'the prior year') + ' and no lease turnover date recorded. If the lease did renew this year, edit this record and set Lease event to “Lease renewed”.' };
+    }
+    function getYearDocRequirements(unit, y) {
+      var prop = propById(unit.propertyId);
+      var pre = prop ? (prop.pre1978 || 'unknown') : 'unknown';
+      var t = determineTurnover(unit, y);
+      function req(docId, status, reason) { return { docId: docId, status: status, reason: reason }; }
+      var list = [];
+      if (!t.isTurnover) {
+        list.push(req('rights', 'not-required', t.type === 'vacant' ? 'No tenancy this year.' : 'Only required at start of tenancy or when the city updates it — no turnover this year. Still keep the common-area posting in place.'));
+        ['energy','lead-pamphlet','lead-disclosure','smoking','radon-pamphlet','radon-disclosure','lease'].forEach(function (id) { list.push(req(id, 'not-required', 'Given at lease signing — no lease signing / turnover this year.')); });
+        return { turnover: t, list: list };
+      }
+      var why = t.isNewTenant ? 'Required for new tenants at lease signing.' : 'Required again when a new/renewed lease is signed.';
+      list.push(req('rights', 'required', why + ' Signed acknowledgement kept 3 years (§6-238).'));
+      list.push(req('energy', 'required', why + ' Must be given before the tenant signs the lease or pays a deposit.'));
+      if (pre === 'yes') { list.push(req('lead-pamphlet', 'required', why + ' Property is pre-1978 housing.')); list.push(req('lead-disclosure', 'required', why + ' Property is pre-1978 housing.')); }
+      else if (pre === 'no') { list.push(req('lead-pamphlet', 'not-required', 'Not required — property was not built before 1978.')); list.push(req('lead-disclosure', 'not-required', 'Not required — property was not built before 1978.')); }
+      else { list.push(req('lead-pamphlet', 'conditional', why + ' Required ONLY if the property was built before 1978 — set “Built before 1978?” on the property to confirm.')); list.push(req('lead-disclosure', 'conditional', why + ' Required ONLY if the property was built before 1978 — set “Built before 1978?” on the property to confirm.')); }
+      list.push(req('smoking', 'required', why + ' Written notice before signing / deposit, unless the policy is in the lease itself.'));
+      list.push(req('radon-pamphlet', 'required', why + ' Give with the radon disclosure.'));
+      list.push(req('radon-disclosure', 'required', why));
+      list.push(req('lease', 'required', t.isNewTenant ? 'Signed lease for the new tenancy — give the tenant a copy.' : 'Signed renewed lease — give the tenant a copy.'));
+      return { turnover: t, list: list };
+    }
+    function checkStateFor(y, docId) {
+      var c = (y.checklist && y.checklist[docId]) || {};
+      return { done: !!c.done, givenDate: c.givenDate || '', ackDate: c.ackDate || '', myDocUrl: c.myDocUrl || '' };
+    }
+    function myDocAreaHTML(opts) {
+      /* opts: url, editKey, isEditing, isFocus, saveAttr, editAttr, clearAttr — returns My document UI */
+      var h = '<div class="linkrow"><span class="linktag mine">My document</span>';
+      if (opts.url) h += '<a href="' + esc(opts.url) + '" target="_blank" rel="noopener"><strong>Open my stored copy ↗</strong></a><span class="muted" style="word-break:break-all">' + esc(opts.url) + '</span>';
+      else h += '<span class="muted">No link stored yet — paste a Drive / Dropbox / file link to your signed copy.</span>';
+      h += '<button class="btn small ghost" type="button" ' + opts.editAttr + '>' + (opts.isEditing ? 'Close link editor' : (opts.url ? 'Edit link' : 'Add my document link')) + '</button></div>';
+      if (opts.isEditing || opts.isFocus) {
+        h += '<form class="mydoc-form' + (opts.isFocus ? ' highlight' : '') + '" ' + opts.saveAttr + '><input name="myDocUrl" type="url" placeholder="https://drive.google.com/… — link to your signed copy" value="' + esc(opts.url || '') + '" ' + (opts.isFocus ? 'data-autofocus-link="1"' : '') + ' aria-label="My document link"><button class="btn small primary" type="submit">Save link</button>' + (opts.url ? '<button class="btn small danger" type="button" ' + opts.clearAttr + '>Clear link</button>' : '') + '<span class="muted" style="flex-basis:100%">Optional — you can check the item off without a link. Use an http(s) URL.</span><span class="hint-err" data-link-err style="display:none;flex-basis:100%"></span></form>';
+      }
+      return h;
     }
 
     function renderDocs() {
@@ -970,7 +1122,7 @@
         '</div>' +
         '<p class="sub" style="margin-top:.6rem">Statute: <a href="' + esc(LINK.statute) + '" target="_blank" rel="noopener">Rent Control &amp; Tenant Protections, Ch. 6 Art. XII–XIII (§§6-230–6-263), Nov 2022 amendment (city-hosted)</a> · <a href="' + esc(LINK.housingSafety) + '" target="_blank" rel="noopener">Housing Safety &amp; Rent Control page</a> · Links last verified ' + fmtDate(VERIFIED_DEFAULT) + '.</p></div>';
 
-      h += '<p class="sub" style="margin:.2rem 0 1rem">For each document: who issues it, when it must be given, the acknowledgement you must keep, the source link, and a per-tenancy tracker. Links and verified dates are stored in your JSON file — use "Edit link" if the city or state moves one.</p>';
+      h += '<p class="sub" style="margin:.2rem 0 1rem">For each document: who issues it, when it must be given, the acknowledgement you must keep, the source link, and a per-tenancy tracker. <strong>Per-year checklists</strong> live on each unit\u2019s year records (Units &amp; year history) — what is required that year is worked out from when the lease turned over and whether new tenants came in. Two link types, kept separate everywhere: <span class="linktag official">Official source</span> is the city/state/EPA form, and <span class="linktag mine">My document</span> is your own stored copy for that specific year/tenancy (e.g. a Drive link to the signed form). Both are stored in your JSON file.</p>';
 
       state.docs.forEach(function (d) { h += docCardHTML(d); });
       el.innerHTML = h;
@@ -986,11 +1138,11 @@
         '<span class="pill">Link verified ' + fmtDate(d.verified || VERIFIED_DEFAULT) + '</span></div>' +
         '<div class="kv">' + kv('When it must be given', esc(d.when)) + kv('Acknowledgement to keep', esc(d.ack)) + '</div>' +
         (d.note ? '<p class="sub" style="margin-top:.55rem">' + esc(d.note) + '</p>' : '') +
-        '<div class="form-actions">';
+        '<div class="linkrow"><span class="linktag official">Official source</span></div><div class="form-actions" style="margin-top:.3rem">';
       if (d.url) h += '<a class="btn small primary" href="' + esc(d.url) + '" target="_blank" rel="noopener">' + esc(d.urlLabel || 'Open source') + '</a>';
       else h += '<span class="pill amber">No official form/link — landlord-drafted</span>';
       if (d.extraUrl) h += '<a class="btn small" href="' + esc(d.extraUrl) + '" target="_blank" rel="noopener">' + esc(d.extraLabel || 'Statute') + '</a>';
-      h += '<button class="btn small ghost" type="button" data-doc-editlink="' + d.id + '">' + (ui.editDocId === d.id ? 'Close link editor' : 'Edit link') + '</button></div>';
+      h += '<button class="btn small ghost" type="button" data-doc-editlink="' + d.id + '">' + (ui.editDocId === d.id ? 'Close link editor' : 'Edit official link') + '</button></div>';
 
       if (ui.editDocId === d.id) {
         h += '<form data-doc-linkform="' + d.id + '" style="margin-top:.8rem"><div class="form-grid">' +
@@ -1008,9 +1160,12 @@
         var un = r.unitId ? unitById(r.unitId) : null;
         var pr = un ? propById(un.propertyId) : null;
         var where = r.unitId === 'common' ? 'Common area posting' : (un ? (pr ? pr.name + ' · ' : '') + 'Unit ' + un.label : 'Unit removed');
-        h += '<div class="task"><div class="grow"><div style="font-weight:600">' + esc(where) + (r.tenant ? ' — ' + esc(r.tenant) : '') + '</div>' +
+        var isEditing = ui.editDocRecLink === r.id;
+        var isFocus = ui.focusDocLink === ('rec:' + r.id);
+        h += '<div class="task" style="display:block"><div class="rowline"><div class="grow"><div style="font-weight:600">' + esc(where) + (r.tenant ? ' — ' + esc(r.tenant) : '') + '</div>' +
           '<div class="sub">Given ' + fmtDate(r.givenDate) + ' · Acknowledgement ' + (r.ackDate ? 'signed ' + fmtDate(r.ackDate) : '<strong>not recorded</strong>') + (r.notes ? ' · ' + esc(r.notes) : '') + '</div></div>' +
-          '<button class="btn small danger" type="button" data-docrec-del="' + r.id + '">Delete</button></div>';
+          '<button class="btn small danger" type="button" data-docrec-del="' + r.id + '">Delete</button></div>' +
+          myDocAreaHTML({ url: r.myDocUrl || '', isEditing: isEditing, isFocus: isFocus && !(r.myDocUrl), editAttr: 'data-docrec-link-edit="' + r.id + '"', saveAttr: 'data-docrec-link-form="' + r.id + '"', clearAttr: 'data-docrec-link-clear="' + r.id + '"' }) + '</div>';
       });
       var unitOpts = '<option value="">Choose unit…</option><option value="common">Common area / whole building</option>' +
         state.units.map(function (un) { var pr = propById(un.propertyId); return '<option value="' + un.id + '">' + esc((pr ? pr.name + ' · ' : '') + 'Unit ' + un.label) + '</option>'; }).join('');
@@ -1019,8 +1174,9 @@
         '<div><label>Tenant name(s)</label><input name="tenant"></div>' +
         '<div><label>Date given</label><input name="givenDate" type="date" required></div>' +
         '<div><label>Acknowledgement signed (date)</label><input name="ackDate" type="date"></div>' +
+        '<div class="span2"><label>My document link <span class="hint">— link to YOUR stored copy for this tenancy (Drive / Dropbox / etc.), not the official source above</span></label><input name="myDocUrl" type="url" placeholder="https://drive.google.com/…"></div>' +
         '<div class="span2"><label>Notes</label><input name="notes"></div>' +
-        '</div><div class="form-actions"><button class="btn small primary" type="submit">Record as given</button></div></form>';
+        '</div><span class="hint-err" data-docrec-err style="display:none"></span><div class="form-actions"><button class="btn small primary" type="submit">Record as given</button></div></form>';
       h += '</div>';
       return h;
     }
@@ -1040,8 +1196,24 @@
       }); });
       $$('[data-docrec-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
         e.preventDefault();
-        state.docRecords.push({ id: uid(), docId: form.getAttribute('data-docrec-form'), unitId: form.unitId.value, tenant: form.tenant.value.trim(), givenDate: form.givenDate.value, ackDate: form.ackDate.value, notes: form.notes.value.trim() });
-        markDirty(); toast('Document delivery recorded.'); renderDocs();
+        var myUrl = form.myDocUrl ? form.myDocUrl.value.trim() : '';
+        if (myUrl && !validHttpUrl(myUrl)) { var target = form.querySelector('[data-docrec-err]'); if (target) { target.textContent = 'My document link must be an http(s) URL — paste the full link starting with https://, or leave it blank.'; target.style.display = 'block'; } toast('My document link is not a valid http(s) URL — record not saved.'); return; }
+        var newRec = { id: uid(), docId: form.getAttribute('data-docrec-form'), unitId: form.unitId.value, tenant: form.tenant.value.trim(), givenDate: form.givenDate.value, ackDate: form.ackDate.value, notes: form.notes.value.trim(), myDocUrl: myUrl };
+        state.docRecords.push(newRec);
+        if (!myUrl) ui.focusDocLink = 'rec:' + newRec.id;
+        markDirty(); toast('Document delivery recorded.' + (myUrl ? '' : ' Add a My document link on the new entry if you have a stored copy.')); renderDocs();
+        if (ui.focusDocLink) { var inp = document.querySelector('[data-autofocus-link="1"]'); if (inp) { inp.focus(); inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+      }); });
+      $$('[data-docrec-link-edit]', el).forEach(function (b) { b.addEventListener('click', function () { var id = b.getAttribute('data-docrec-link-edit'); ui.editDocRecLink = ui.editDocRecLink === id ? null : id; ui.focusDocLink = null; renderDocs(); }); });
+      $$('[data-docrec-link-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
+        e.preventDefault(); var id = form.getAttribute('data-docrec-link-form'); var r = state.docRecords.filter(function (x) { return x.id === id; })[0]; if (!r) return;
+        var v = form.myDocUrl.value.trim();
+        if (v && !validHttpUrl(v)) { var err = form.querySelector('[data-link-err]'); if (err) { err.textContent = 'That does not look like an http(s) URL — paste the full link, starting with https://'; err.style.display = 'block'; } return; }
+        r.myDocUrl = v; ui.editDocRecLink = null; ui.focusDocLink = null; markDirty(); toast(v ? 'My document link saved.' : 'My document link cleared.'); renderDocs();
+      }); });
+      $$('[data-docrec-link-clear]', el).forEach(function (b) { b.addEventListener('click', function () {
+        var id = b.getAttribute('data-docrec-link-clear'); var r = state.docRecords.filter(function (x) { return x.id === id; })[0]; if (!r) return;
+        r.myDocUrl = ''; ui.editDocRecLink = null; ui.focusDocLink = null; markDirty(); toast('My document link cleared.'); renderDocs();
       }); });
       $$('[data-docrec-del]', el).forEach(function (b) { b.addEventListener('click', function () {
         var id = b.getAttribute('data-docrec-del');
