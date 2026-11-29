@@ -704,13 +704,21 @@
        new lease starting on that date". */
     function aipInfo(year) {
       var y = Number(year);
+      /* No AIP existed before 2022: the ordinance took effect Jan 1, 2021,
+         the first AIP was published Sept 1, 2021 for 2022, rent could not be
+         raised on the AIP before Jan 1, 2022, and the city confirms landlords
+         had no banked rent available until 2022. A pre-2022 year therefore
+         has NO AIP — not an estimate borrowed from 2022. Estimates (the most
+         recent published figure) apply only to years after the last
+         published AIP. */
+      if (!isNaN(y) && y < 2022) return { pct: null, estimated: false };
       var exact = aipFor(y);
       if (exact != null) return { pct: exact, estimated: false };
       var sorted = (state.aip || []).slice().sort(function (a, b) { return a.year - b.year; });
       if (!sorted.length) return { pct: null, estimated: true };
       var best = null;
       sorted.forEach(function (a) { if (a.year <= y) best = a; });
-      if (!best) best = sorted[0];
+      if (!best) return { pct: null, estimated: false };
       return { pct: best.pct, estimated: true };
     }
     function computeBanked(unitId, cutoff, excludeAdjId) {
@@ -749,7 +757,7 @@
         prevRent = ev.newRent;
       });
       if (firstStart) {
-        var y0 = Number(firstStart.slice(0, 4)) + 1;
+        var y0 = Math.max(Number(firstStart.slice(0, 4)) + 1, 2022); /* banked rent could not accrue before 2022 — see aipInfo */
         var y1 = Number(todayISO().slice(0, 4));
         for (var y = y0; y <= y1; y++) {
           if (changeYears[y]) continue;
@@ -797,19 +805,22 @@
           /* The 5%-of-Base-Rent new-tenancy component applies ONLY at a
              lease start that is an inferred turnover — never at a
              mid-lease adjustment (same tenants throughout). */
-          var ntAmt = (!e.isAdjustment && t.type === 'new-tenancy' && base != null) ? round2(base * 0.05) : 0;
+          var preBanked = (e.year != null && e.year < 2022); /* before banked rent began: baseline history, no banked effect */
+          var ntAmt = (!preBanked && !e.isAdjustment && t.type === 'new-tenancy' && base != null) ? round2(base * 0.05) : 0;
           var allowance = round2(aipAmt + ntAmt);
           var cap = round2(e.prevRent * 0.10);
           var inc = round2(e.newRent - e.prevRent);
           var effInc = Math.max(inc, 0);
           var earned = 0, used = 0, warns = [];
-          if (effInc < allowance) earned = round2(allowance - effInc);
-          else if (effInc > allowance) {
-            var over = round2(effInc - allowance);
-            used = round2(Math.min(Math.max(balance, 0), over));
-            if (over > balance + 0.005) warns.push('exceeds the lawful maximum by ' + money(round2(over - Math.max(balance, 0))));
+          if (!preBanked) {
+            if (effInc < allowance) earned = round2(allowance - effInc);
+            else if (effInc > allowance) {
+              var over = round2(effInc - allowance);
+              used = round2(Math.min(Math.max(balance, 0), over));
+              if (over > balance + 0.005) warns.push('exceeds the lawful maximum by ' + money(round2(over - Math.max(balance, 0))));
+            }
+            if (inc > cap + 0.005) warns.push('the increase of ' + money(inc) + ' exceeds the 10% cap of ' + money(cap));
           }
-          if (inc > cap + 0.005) warns.push('the increase of ' + money(inc) + ' exceeds the 10% cap of ' + money(cap));
           balance = round2(balance + earned - used);
           row.earned = earned !== 0 ? earned : null;
           row.used = used !== 0 ? used : null;
@@ -822,6 +833,7 @@
           } else {
             row.event = 'Rent ' + (inc >= 0 ? 'increased' : 'decreased') + ' ' + money(e.prevRent) + ' → ' + money(e.newRent) + ' — lease of ' + (e.tenant || 'tenant not recorded') + ' begins · allowance ' + money(allowance) + ' (AIP ' + money(aipAmt) + (ntAmt ? ' + new tenancy ' + money(ntAmt) : '') + (ai2.estimated ? ', AIP estimated' : '') + ')';
           }
+          if (preBanked) row.event += ' \u00b7 before banked rent began in 2022 \u2014 no banked effect';
           /* A lease can carry several change events (its start plus its
              mid-lease adjustments) — aggregate them so per-lease
              consumers (lease page, journal) see the lease's totals. */
@@ -1707,7 +1719,7 @@
       var cbLedger = computeBanked(u.id);
       var brows = cbLedger.rows;
       h += '<div class="card"><div class="rowline"><div class="grow"><h3 style="margin:0">Banked rent ledger</h3>' +
-        '<p class="sub" style="margin:.25rem 0 0">The unit\u2019s banked rent as an account statement — <strong>computed automatically</strong> from the lease history; there are no banked figures to type in. At each rent change, the allowance (the AIP for the year of the change, plus 5% of Base Rent when the lease is a turnover) is compared with the increase actually taken: the shortfall is <strong>earned</strong>, any excess <strong>uses</strong> the balance, and an increase beyond the allowance plus the balance — or beyond the 10% cap — is flagged. A calendar year with no rent change banks that year\u2019s AIP at year-end. Banked rent is kept in dollars, <strong>does not expire</strong>, and must be reported at each annual registration.</p></div>' +
+        '<p class="sub" style="margin:.25rem 0 0">The unit\u2019s banked rent as an account statement — <strong>computed automatically</strong> from the lease history; there are no banked figures to type in. At each rent change, the allowance (the AIP for the year of the change, plus 5% of Base Rent when the lease is a turnover) is compared with the increase actually taken: the shortfall is <strong>earned</strong>, any excess <strong>uses</strong> the balance, and an increase beyond the allowance plus the balance — or beyond the 10% cap — is flagged. A calendar year with no rent change banks that year\u2019s AIP at year-end (from 2022 on \u2014 banked rent did not exist before then). Banked rent is kept in dollars, <strong>does not expire</strong>, and must be reported at each annual registration.</p></div>' +
         '<button class="btn primary small" type="button" data-add-adjustment="' + u.id + '">+ Add adjustment</button></div>';
       if (num(u.bankedCarriedIn) != null) h += '<p class="sub" style="margin:.45rem 0 0">Banked rent carried in: <strong class="num">' + money(num(u.bankedCarriedIn)) + '</strong> — the balance from before the earliest lease on file, and the one banked figure entered by hand (change it on the Edit unit page). Everything after it is computed. Manual adjustment lines — a Rent Board fair-return increase, a correction — are added with the button above and can be deleted from the table.</p>';
       else h += '<p class="sub" style="margin:.45rem 0 0">No carried-in balance recorded, so the ledger starts from $0 at the earliest lease. If this unit already had banked rent before that lease, set \u201cBanked rent carried in\u201d on the Edit unit page. Manual adjustment lines — a Rent Board fair-return increase, a correction — are added with the button above and can be deleted from the table.</p>';
@@ -2246,7 +2258,7 @@
       var tKnown = !!(normTenant(tenantName) && normTenant(prev.tenant));
       var isTurn = tKnown && normTenant(tenantName) !== normTenant(prev.tenant);
       var aipAmt = ai.pct == null ? 0 : round2(prevRent * ai.pct / 100);
-      var ntAmt = (isTurn && base != null) ? round2(base * 0.05) : 0;
+      var ntAmt = (isTurn && base != null && yr != null && yr >= 2022) ? round2(base * 0.05) : 0; /* no new-tenancy increase before 2022, when banked rent / AIP increases began */
       var allowance = round2(aipAmt + ntAmt);
       var bankedAvail = round2(startDate ? computeBanked(u.id, startDate).balance : computeBanked(u.id).balance);
       var cap = round2(prevRent * 0.10);
@@ -3129,7 +3141,7 @@
         ['Allowable increases & the 10% cap', '§6-234', '<p>Rent may be raised <strong>once per 12 months</strong>, and the total of all components may never exceed <strong>10%</strong> in that period. Any allowable amount above the cap is not lost — it must be <strong>banked</strong>. The components are: the AIP, the new-tenancy 5% (when available), and previously banked rent. Extra increases are available only through a Rent Board fair-return application.</p><p>A landlord who is not in substantial compliance with the ordinance may not demand, accept, or retain <em>any</em> increase.</p>'],
         ['Allowable Increase Percentage (AIP)', '§6-234(b)(1)', '<p>The AIP is <strong>70% of the change in the Greater Boston CPI-U</strong> (the Nov 2022 amendment cut it from 100% of CPI and eliminated the old tax-rate adjustment). The city publishes it each <strong>September 1</strong> for the following year. History: 2022 — 4.3% · 2023 — 7.0% · 2024 — 2.0% · 2025 — 2.5% · 2026 — 2.2% · 2027 — 2.6%. The editable table lives on the Rent Roll tab.</p>'],
         ['New tenancy increase', '§6-234(b)(2)', '<p>On a change of tenancy the rent may rise by an additional <strong>5% of Base Rent</strong> — only if the prior tenant left <strong>voluntarily</strong>: no coercion, and no notice to quit or FED (eviction) action served. At most once per 12 months, and still inside the 10% cap.</p>'],
-        ['Banked rent', '§§6-234 / 6-235', '<p>Allowable increases you don\u2019t take are <strong>banked in dollars</strong>. Banked rent <strong>does not expire</strong>, carries across years, and must be <strong>reported at each annual registration</strong>. In this app banked rent is <strong>computed automatically from the lease history</strong> — there are no banked figures to type in. At each rent change the allowance (the AIP for the year of the change, plus 5% of Base Rent on a turnover) is compared with the increase actually taken: the shortfall is earned, any excess uses the balance, and an increase beyond the allowance plus the balance, or beyond the 10% cap, is flagged. A calendar year with no rent change banks that year\u2019s AIP at year-end. The only banked figures entered by hand are a per-unit \u201cbanked rent carried in\u201d for the balance predating your earliest lease on file, and dated manual adjustment lines (for example a Rent Board fair-return increase) — everything else is derived, so the ledger, the Rent Roll, and the Year-End Close always tie out, and each year\u2019s registration figure comes from the same computation. <strong>To enter a mid-lease rent increase</strong> (rent changes during a lease, same tenants): open the lease and use “+ Add rent increase” in its Rent schedule — give the effective date and the new rent, and the increase is recorded as a dated change under that lease, with its allowed-increase calculation shown before you save. It earns or uses banked rent exactly like a rent change at a new lease, except that no 5% new-tenancy component ever applies mid-lease.</p>'],
+        ['Banked rent', '§§6-234 / 6-235', '<p>Allowable increases you don\u2019t take are <strong>banked in dollars</strong>. Banked rent could not accrue before <strong>2022</strong> \u2014 the ordinance took effect Jan 1, 2021, the first AIP applies to 2022, and the city confirms landlords had no banked rent available until 2022 \u2014 so in this app no year before 2022 earns banked rent, and rent changes before 2022 are baseline history with no earned or used effect. Banked rent <strong>does not expire</strong>, carries across years, and must be <strong>reported at each annual registration</strong>. In this app banked rent is <strong>computed automatically from the lease history</strong> — there are no banked figures to type in. At each rent change the allowance (the AIP for the year of the change, plus 5% of Base Rent on a turnover) is compared with the increase actually taken: the shortfall is earned, any excess uses the balance, and an increase beyond the allowance plus the balance, or beyond the 10% cap, is flagged. A calendar year with no rent change banks that year\u2019s AIP at year-end (from 2022 on \u2014 banked rent did not exist before then). The only banked figures entered by hand are a per-unit \u201cbanked rent carried in\u201d for the balance predating your earliest lease on file, and dated manual adjustment lines (for example a Rent Board fair-return increase) — everything else is derived, so the ledger, the Rent Roll, and the Year-End Close always tie out, and each year\u2019s registration figure comes from the same computation. <strong>To enter a mid-lease rent increase</strong> (rent changes during a lease, same tenants): open the lease and use “+ Add rent increase” in its Rent schedule — give the effective date and the new rent, and the increase is recorded as a dated change under that lease, with its allowed-increase calculation shown before you save. It earns or uses banked rent exactly like a rent change at a new lease, except that no 5% new-tenancy component ever applies mid-lease.</p>'],
         ['Rent Board fair return', '§6-234', '<p>An increase beyond the formula requires a Rent Board application, decided <strong>only</strong> under the Maintenance of Net Operating Income (MNOI) method — market-rent and capital-improvement methods are not permitted. The landlord bears the burden of proof. Tenants may appeal an increase to the Rent Board, and tenant unions may file collectively.</p>'],
         ['Increase notices', '§6-236', '<p>Written, signed, and given <strong>at least 90 days</strong> before the effective date. The notice must state: the tenancy start date, the effective date, the new amount, the banked rent remaining unused, and the justification for the increase. <strong>A defective notice is void.</strong> Use the calculator\u2019s notice panel to get the deadline and checklist.</p>'],
         ['Termination & reimbursements', '§6-237', '<p>No-cause termination requires <strong>90 days\u2019 notice</strong>; termination for cause, <strong>7 days</strong>. Short notice triggers a relocation reimbursement: <strong>60–89 days = one month\u2019s rent; 30–59 days = two months\u2019 rent</strong>.</p>'],
