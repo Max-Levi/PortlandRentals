@@ -8,6 +8,18 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%231d6b38' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 13.5 16 4.5l10.5 9'/%3E%3Cpath d='M8.5 11.8V26a1.5 1.5 0 0 0 1.5 1.5h12A1.5 1.5 0 0 0 23.5 26V11.8'/%3E%3Ccircle cx='16' cy='15.8' r='2.7'/%3E%3Cpath d='M16 18.5v5'/%3E%3Cpath d='M16 21.6h2.8'/%3E%3C/svg%3E" />
     <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='%23e2efe5' stroke='%231d6b38' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='32' height='32' fill='%23e2efe5' stroke='none'/%3E%3Cpath d='M5.5 13.5 16 4.5l10.5 9' fill='none'/%3E%3Cpath d='M8.5 11.8V26a1.5 1.5 0 0 0 1.5 1.5h12A1.5 1.5 0 0 0 23.5 26V11.8' fill='none'/%3E%3Ccircle cx='16' cy='15.8' r='2.7' fill='none'/%3E%3Cpath d='M16 18.5v5'/%3E%3Cpath d='M16 21.6h2.8'/%3E%3C/svg%3E" />
     <title>Portland ME Rentals Manager</title>
+    <script>
+      /* Apply the saved color scheme before first paint (UI preference only,
+         stored separately from the rentals JSON data). */
+      (function () {
+        try {
+          var s = window.localStorage.getItem('portland-rentals-color-scheme');
+          if (s && ['ledger', 'navy', 'oxblood', 'brass', 'graphite'].indexOf(s) !== -1 && s !== 'ledger') {
+            document.documentElement.setAttribute('data-scheme', s);
+          }
+        } catch (e) { /* storage unavailable — default Ledger Green */ }
+      })();
+    </script>
     <style>
       :root {
         --bg: #eef1ee;
@@ -56,6 +68,82 @@
           --shadow: 0 1px 2px rgba(0,0,0,.35), 0 4px 14px rgba(0,0,0,.25);
         }
       }
+      /* ---------- color schemes (UI preference only, not part of the JSON file) ----------
+         Ledger Green is the default :root palette above. Each scheme below only
+         re-skins brand / surface / ink tokens; --amber and --red status tokens are
+         deliberately left untouched so overdue / outstanding / success semantics
+         stay distinguishable in every scheme. */
+      :root[data-scheme="navy"] {
+        --bg: #edf0f3; --surface: #ffffff; --surface-2: #f1f4f7;
+        --ink: #16202c; --ink-2: #445364; --ink-3: #66788c;
+        --line: #d3dbe2; --line-strong: #aebfcf;
+        --brand: #1e4a7a; --brand-ink: #ffffff; --brand-soft: #dde8f2;
+        --blue: #1e4a7a; --blue-bg: #dde8f2;
+        --shadow: 0 1px 2px rgba(22,32,44,.07), 0 4px 14px rgba(22,32,44,.06);
+      }
+      :root[data-scheme="oxblood"] {
+        --bg: #f3eeee; --surface: #ffffff; --surface-2: #f7f1f1;
+        --ink: #24171a; --ink-2: #554147; --ink-3: #7d686e;
+        --line: #e0d3d5; --line-strong: #c0a6ac;
+        --brand: #7a2230; --brand-ink: #ffffff; --brand-soft: #f3dde0;
+        --blue: #2f4f74; --blue-bg: #e2eaf3;
+        --shadow: 0 1px 2px rgba(36,23,26,.07), 0 4px 14px rgba(36,23,26,.06);
+      }
+      :root[data-scheme="brass"] {
+        --bg: #f4efe1; --surface: #fffdf5; --surface-2: #f7f1dc;
+        --ink: #26200f; --ink-2: #554c36; --ink-3: #7a6f52;
+        --line: #e0d6b8; --line-strong: #c2b384;
+        --brand: #7d580a; --brand-ink: #ffffff; --brand-soft: #f2e4ba;
+        --blue: #2f5d7c; --blue-bg: #e0ebf2;
+        --shadow: 0 1px 2px rgba(38,32,15,.07), 0 4px 14px rgba(38,32,15,.06);
+      }
+      :root[data-scheme="graphite"] {
+        --bg: #ededed; --surface: #ffffff; --surface-2: #f4f4f4;
+        --ink: #1c1c1e; --ink-2: #48484a; --ink-3: #6b6b70;
+        --line: #d8d8dc; --line-strong: #b2b2b8;
+        --brand: #333336; --brand-ink: #ffffff; --brand-soft: #e4e4e7;
+        --blue: #3a4a5c; --blue-bg: #e4e9ee;
+        --shadow: 0 1px 2px rgba(28,28,30,.07), 0 4px 14px rgba(28,28,30,.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root[data-scheme="navy"] {
+          --bg: #0e141b; --surface: #18222d; --surface-2: #1f2c3a;
+          --ink: #e6edf3; --ink-2: #aebfce; --ink-3: #8299ae;
+          --line: #2e3f52; --line-strong: #465e78;
+          --brand: #8fb8dd; --brand-ink: #0f2237; --brand-soft: #1e344d;
+          --blue: #8fb8dd; --blue-bg: #1d3049;
+        }
+        :root[data-scheme="oxblood"] {
+          --bg: #171011; --surface: #22181b; --surface-2: #2a1f22;
+          --ink: #f0e6e8; --ink-2: #c4adb3; --ink-3: #9d868d;
+          --line: #3f2d32; --line-strong: #5f454d;
+          --brand: #e8a0aa; --brand-ink: #38141c; --brand-soft: #3d2127;
+          --blue: #9cc3e8; --blue-bg: #1d3049;
+        }
+        :root[data-scheme="brass"] {
+          --bg: #16130c; --surface: #221e15; --surface-2: #2a2519;
+          --ink: #f1ead6; --ink-2: #c9bc9a; --ink-3: #a1936f;
+          --line: #3d3626; --line-strong: #5a4f35;
+          --brand: #e8c26a; --brand-ink: #2e2205; --brand-soft: #3a3018;
+          --blue: #9cc3e8; --blue-bg: #1d3049;
+        }
+        :root[data-scheme="graphite"] {
+          --bg: #111112; --surface: #1c1c1e; --surface-2: #262628;
+          --ink: #ececee; --ink-2: #b8b8be; --ink-3: #8e8e94;
+          --line: #333336; --line-strong: #4f4f55;
+          --brand: #d6d6da; --brand-ink: #1c1c1e; --brand-soft: #2e2e32;
+          --blue: #a9c2da; --blue-bg: #26313d;
+        }
+      }
+      /* ---------- color scheme changer ---------- */
+      .scheme-control { display: flex; flex-direction: column; gap: .2rem; flex: none; }
+      .scheme-control > span { font-size: .68rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); line-height: 1; }
+      .scheme-row { display: flex; align-items: center; gap: .4rem; }
+      .scheme-swatches { display: flex; gap: .3rem; align-items: center; }
+      .scheme-swatch { width: 1.35rem; height: 1.35rem; min-height: 1.35rem; border-radius: 50%; border: 2px solid var(--line-strong); padding: 0; flex: none; }
+      .scheme-swatch[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+      .scheme-select { width: auto; min-height: 2rem; padding: .3rem .5rem; font-size: .86rem; font-weight: 600; }
+      @media (max-width: 720px) { .scheme-swatches { display: none; } }
       * { box-sizing: border-box; }
       html { -webkit-text-size-adjust: 100%; }
       body {
@@ -289,6 +377,14 @@
       table.terms td { padding: .45rem 0; border-bottom: 1px solid var(--line); }
       tr.gaprow td { color: var(--amber); font-weight: 600; background: var(--amber-bg); }
       @media print {
+        /* Print always in the default ink-friendly Ledger Green palette, whatever scheme is on screen. */
+        :root, :root[data-scheme="navy"], :root[data-scheme="oxblood"], :root[data-scheme="brass"], :root[data-scheme="graphite"] {
+          --bg: #ffffff !important; --surface: #ffffff !important; --surface-2: #f4f6f4 !important;
+          --ink: #17211a !important; --ink-2: #46544b !important; --ink-3: #5f6d62 !important;
+          --line: #d5dcd6 !important; --line-strong: #b9c4bb !important;
+          --brand: #1d6b38 !important; --brand-ink: #ffffff !important; --brand-soft: #e2efe5 !important;
+          --blue: #1c4f7c !important; --blue-bg: #e8f0f8 !important;
+        }
         .toolbar, footer.foot, #toast, dialog.modal, .btn { display: none !important; }
         body { background: #fff; }
         main { max-width: none; padding: 0; }
@@ -313,6 +409,25 @@
         <div class="filechip">
           <span class="dot clean" id="dirtyDot" title="File status"></span>
           <span class="fname" id="fileName">Untitled rentals file</span>
+        </div>
+        <div class="scheme-control">
+          <span id="schemeLabel">Color scheme</span>
+          <div class="scheme-row">
+            <div class="scheme-swatches" role="group" aria-labelledby="schemeLabel">
+              <button class="scheme-swatch" type="button" data-scheme-btn="ledger" style="background:#1d6b38" title="Ledger Green" aria-label="Ledger Green color scheme" aria-pressed="true"></button>
+              <button class="scheme-swatch" type="button" data-scheme-btn="navy" style="background:#1e4a7a" title="Ink Navy" aria-label="Ink Navy color scheme" aria-pressed="false"></button>
+              <button class="scheme-swatch" type="button" data-scheme-btn="oxblood" style="background:#7a2230" title="Oxblood" aria-label="Oxblood color scheme" aria-pressed="false"></button>
+              <button class="scheme-swatch" type="button" data-scheme-btn="brass" style="background:#b07d10" title="Brass &amp; Ochre" aria-label="Brass and Ochre color scheme" aria-pressed="false"></button>
+              <button class="scheme-swatch" type="button" data-scheme-btn="graphite" style="background:#333336" title="Graphite" aria-label="Graphite color scheme" aria-pressed="false"></button>
+            </div>
+            <select class="scheme-select" id="schemeSelect" aria-labelledby="schemeLabel">
+              <option value="ledger">Ledger Green</option>
+              <option value="navy">Ink Navy</option>
+              <option value="oxblood">Oxblood</option>
+              <option value="brass">Brass &amp; Ochre</option>
+              <option value="graphite">Graphite</option>
+            </select>
+          </div>
         </div>
         <div class="spacer"></div>
         <button class="btn" id="loadBtnTop" type="button">
@@ -442,6 +557,7 @@
     var state = seedState();
     var ui = {
       tab: 'overview',
+      formPage: null,        // dedicated form page: {kind:'add-property'|'edit-property'|'add-unit'|'edit-unit'|'add-lease'|'edit-lease', id}
       unitId: null,          // selected unit in Units view
       editLeaseId: null,     // lease being edited (null = adding new when form open)
       leaseFormOpen: false,
@@ -676,14 +792,24 @@
     }
     function openUnit(unitId) {
       var u = unitById(unitId); if (!u) return;
+      ui.formPage = null;
       ui.unitId = unitId; ui.propId = u.propertyId; ui.leaseDetailId = null; ui.editLeaseId = null; ui.leaseFormOpen = false;
       switchTab('units');
     }
     function openLease(unitId, leaseId) {
       var u = unitById(unitId); if (!u) return;
+      ui.formPage = null;
       ui.unitId = unitId; ui.propId = u.propertyId; ui.leaseDetailId = leaseId; ui.editLeaseId = null; ui.leaseFormOpen = false;
       switchTab('units');
     }
+    /* ---- dedicated form pages (forms live here, not on list views) ---- */
+    function openAddProperty() { ui.formPage = { kind: 'add-property' }; ui.propId = null; ui.unitId = null; ui.leaseDetailId = null; renderUnits(); window.scrollTo(0,0); }
+    function openEditProperty(id) { ui.formPage = { kind: 'edit-property', id: id }; ui.propId = id; ui.unitId = null; ui.leaseDetailId = null; renderUnits(); window.scrollTo(0,0); }
+    function openAddUnit(propId) { ui.formPage = { kind: 'add-unit', propId: propId }; ui.propId = propId; ui.unitId = null; ui.leaseDetailId = null; renderUnits(); window.scrollTo(0,0); }
+    function openEditUnit(unitId) { var u = unitById(unitId); if (!u) return; ui.formPage = { kind: 'edit-unit', id: unitId }; ui.propId = u.propertyId; ui.unitId = unitId; ui.leaseDetailId = null; renderUnits(); window.scrollTo(0,0); }
+    function openAddLease(unitId) { var u = unitById(unitId); if (!u) return; ui.formPage = { kind: 'add-lease', unitId: unitId }; ui.propId = u.propertyId; ui.unitId = unitId; ui.leaseDetailId = null; renderUnits(); window.scrollTo(0,0); }
+    function openEditLease(leaseId) { var l = leaseById(leaseId); if (!l) return; var u = unitById(l.unitId); ui.formPage = { kind: 'edit-lease', id: leaseId }; ui.unitId = l.unitId; if (u) ui.propId = u.propertyId; ui.leaseDetailId = leaseId; renderUnits(); window.scrollTo(0,0); }
+    function closeFormPage() { ui.formPage = null; ui.editLeaseId = null; ui.leaseFormOpen = false; ui.editPropId = null; ui.editUnitId = null; }
 
     /* ================= Rent Roll (home spreadsheet) ================= */
     function rentRollRows() {
@@ -1083,7 +1209,7 @@
         '<div><label>Built before 1978? <span class="hint">— decides if lead documents are required</span></label><select name="pre1978">' + [['unknown','Not recorded'],['yes','Yes — pre-1978 (lead docs apply)'],['no','No — built 1978 or later']].map(function (v) { return '<option value="' + v[0] + '"' + ((p.pre1978 || 'unknown') === v[0] ? ' selected' : '') + '>' + v[1] + '</option>'; }).join('') + '</select></div>' +
         '<div><label>Year built</label><input name="yearBuilt" type="number" min="1600" max="2100" value="' + esc(p.yearBuilt || '') + '"></div>' +
         '<div class="span2"><label>Notes</label><input name="notes" value="' + esc(p.notes) + '"></div>' +
-        '</div><div class="form-actions"><button class="btn primary" type="submit">Save property</button></div></form>';
+        '</div><div class="form-actions"><button class="btn primary" type="submit">Save property</button><button class="btn" type="button" data-form-cancel>Cancel</button></div></form>';
     }
     function unitAddFormHTML(p) {
       return '<form data-unit-add="' + p.id + '"><div class="form-grid">' +
@@ -1094,7 +1220,7 @@
         '<div><label>Base Rent ($/mo) <span class="hint">— rent on June 1, 2020 (§6-233)</span></label><input name="baseRent" type="number" min="0" step="0.01"></div>' +
         '<div><label>Base Rent basis</label><select name="baseBasis"><option value="">Not recorded</option><option>June 1, 2020 rent</option><option>First rent — new unit</option><option>Banked Rent on re-entry</option><option>Rent Board determination</option></select></div>' +
         '<div><label>Coverage</label><select name="exempt">' + exemptOptions('') + '</select></div>' +
-        '</div><div class="form-actions"><button class="btn primary" type="submit">Add unit</button></div></form>';
+        '</div><div class="form-actions"><button class="btn primary" type="submit">Add unit</button><button class="btn" type="button" data-form-cancel>Cancel</button></div></form>';
     }
     function unitEditFormHTML(u) {
       return '<form data-unit-form="' + u.id + '" style="margin-top:.9rem"><div class="form-grid">' +
@@ -1106,12 +1232,74 @@
         '<div><label>Base Rent basis</label><select name="baseBasis">' + ['', 'June 1, 2020 rent', 'First rent — new unit', 'Banked Rent on re-entry', 'Rent Board determination'].map(function (k) { return '<option value="' + k + '"' + (u.baseBasis === k ? ' selected' : '') + '>' + (k || 'Not recorded') + '</option>'; }).join('') + '</select></div>' +
         '<div><label>Coverage</label><select name="exempt">' + exemptOptions(u.exempt || '') + '</select></div>' +
         '<div class="span2"><label>Notes</label><input name="notes" value="' + esc(u.notes || '') + '"></div>' +
-        '</div><div class="form-actions"><button class="btn primary" type="submit">Save unit</button></div></form>';
+        '</div><div class="form-actions"><button class="btn primary" type="submit">Save unit</button><button class="btn" type="button" data-form-cancel>Cancel</button></div></form>';
+    }
+    /* ---------- dedicated form pages ---------- */
+    function formCrumbsHTML(trail, curLabel) {
+      var h = '<nav class="crumbs" aria-label="Breadcrumb"><button class="btn small ghost" type="button" data-nav-root>Properties</button>';
+      (trail || []).forEach(function (t) {
+        h += '<span class="sep">›</span><button class="btn small ghost" type="button" ' + t.attr + '="' + t.id + '">' + esc(t.label) + '</button>';
+      });
+      h += '<span class="sep">›</span><span class="cur">' + esc(curLabel) + '</span><span style="flex:1"></span><button class="btn small" type="button" data-form-cancel>← Back</button></nav>';
+      return h;
+    }
+    function addPropertyPageHTML() {
+      var h = formCrumbsHTML([], 'New property');
+      h += '<div class="card"><h2>Add a property</h2><p class="sub">A property is a building or address. Units and leases live inside it — you can add them next, from the property page. Saving returns you to the Properties list.</p>' +
+        '<form id="propAddForm"><div class="form-grid">' +
+        '<div><label>Property name</label><input name="name" required placeholder="e.g. Property #1"></div>' +
+        '<div><label>Street address</label><input name="address"></div>' +
+        '<div><label>City</label><input name="city" value="Portland"></div>' +
+        '<div><label>State</label><input name="state" value="ME"></div>' +
+        '<div><label>ZIP</label><input name="zip"></div>' +
+        '<div><label>Owner-occupied?</label><select name="ownerOccupied"><option value="unknown">Not recorded</option><option value="yes">Yes</option><option value="no">No</option></select></div>' +
+        '<div><label>Built before 1978?</label><select name="pre1978"><option value="unknown">Not recorded</option><option value="yes">Yes — pre-1978</option><option value="no">No</option></select></div>' +
+        '<div><label>Year built</label><input name="yearBuilt" type="number" min="1600" max="2100"></div>' +
+        '</div><div class="form-actions"><button class="btn primary" type="submit">Add property</button><button class="btn" type="button" data-form-cancel>Cancel</button></div></form></div>';
+      return h;
+    }
+    function editPropertyPageHTML(p) {
+      var h = formCrumbsHTML([{ attr: 'data-nav-prop', id: p.id, label: p.name }], 'Edit property');
+      h += '<div class="card"><h2>Edit property — ' + esc(p.name) + '</h2><p class="sub">The property as a detail record. “Built before 1978?” decides whether lead documents are required on its leases. Saving returns you to the property page.</p>' + propEditFormHTML(p) + '</div>';
+      return h;
+    }
+    function addUnitPageHTML(p) {
+      var h = formCrumbsHTML([{ attr: 'data-nav-prop', id: p.id, label: p.name }], 'New unit');
+      h += '<div class="card"><h2>Add a unit — ' + esc(p.name) + '</h2><p class="sub">Base Rent is the rent charged on June 1, 2020 (or the first rent for a newer unit) — it drives the 5% new-tenancy calculation. Saving returns you to the property page.</p>' + unitAddFormHTML(p) + '</div>';
+      return h;
+    }
+    function editUnitPageHTML(u) {
+      var p = propById(u.propertyId);
+      var trail = [];
+      if (p) trail.push({ attr: 'data-nav-prop', id: p.id, label: p.name });
+      trail.push({ attr: 'data-nav-unit', id: u.id, label: 'Unit ' + u.label });
+      var h = formCrumbsHTML(trail, 'Edit unit');
+      h += '<div class="card"><h2>Edit unit — Unit ' + esc(u.label) + '</h2><p class="sub">The unit as a detail record. Saving returns you to the unit page.</p>' + unitEditFormHTML(u) + '</div>';
+      return h;
+    }
+    function addLeasePageHTML(u) {
+      var p = propById(u.propertyId);
+      var trail = [];
+      if (p) trail.push({ attr: 'data-nav-prop', id: p.id, label: p.name });
+      trail.push({ attr: 'data-nav-unit', id: u.id, label: 'Unit ' + u.label });
+      var h = formCrumbsHTML(trail, 'New lease');
+      h += '<div class="card"><h2>Add a lease — Unit ' + esc(u.label) + '</h2>' + leaseFormHTML(u, null) + '</div>';
+      return h;
+    }
+    function editLeasePageHTML(l) {
+      var u = unitById(l.unitId); if (!u) return '<div class="empty"><p>This lease\u2019s unit no longer exists.</p></div>';
+      var p = propById(u.propertyId);
+      var trail = [];
+      if (p) trail.push({ attr: 'data-nav-prop', id: p.id, label: p.name });
+      trail.push({ attr: 'data-nav-unit', id: u.id, label: 'Unit ' + u.label });
+      var h = formCrumbsHTML(trail, 'Edit lease');
+      h += '<div class="card"><h2>Edit lease — ' + fmtDate(l.startDate) + '</h2>' + leaseFormHTML(u, l) + '</div>';
+      return h;
     }
     function propertiesPageHTML() {
       var cy = new Date().getFullYear();
-      var h = '<div class="card"><h2>Properties</h2><p class="sub">Select a property to open it, then a unit, then a lease — each level is its own page, with a breadcrumb at the top to walk back up. Figures below are as of today.</p>';
-      if (!state.properties.length) h += '<div class="empty" style="margin-top:.7rem"><p>No properties yet — add one below.</p></div>';
+      var h = '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Properties</h2><p class="sub" style="margin:.25rem 0 0">Select a property to open it, then a unit, then a lease — each level is its own page, with a breadcrumb at the top to walk back up. Figures below are as of today.</p></div><button class="btn primary" type="button" data-add-property>+ Add property</button></div>';
+      if (!state.properties.length) h += '<div class="empty" style="margin-top:.7rem"><p>No properties yet.</p><p class="sub">Use “+ Add property” to create your first property — the form opens on its own page.</p></div>';
       else {
         var totRent = 0, totBanked = 0;
         var rows = state.properties.map(function (p) {
@@ -1128,16 +1316,6 @@
           '</tbody><tfoot><tr class="totals"><td colspan="3">Totals</td><td class="r num">' + money(totRent) + '</td><td class="r num">' + money(totBanked) + '</td><td></td></tr></tfoot></table></div>';
       }
       h += '</div>';
-      h += '<div class="card"><h3>Add a property</h3><form id="propAddForm"><div class="form-grid">' +
-        '<div><label>Property name</label><input name="name" required placeholder="e.g. Property #1"></div>' +
-        '<div><label>Street address</label><input name="address"></div>' +
-        '<div><label>City</label><input name="city" value="Portland"></div>' +
-        '<div><label>State</label><input name="state" value="ME"></div>' +
-        '<div><label>ZIP</label><input name="zip"></div>' +
-        '<div><label>Owner-occupied?</label><select name="ownerOccupied"><option value="unknown">Not recorded</option><option value="yes">Yes</option><option value="no">No</option></select></div>' +
-        '<div><label>Built before 1978?</label><select name="pre1978"><option value="unknown">Not recorded</option><option value="yes">Yes — pre-1978</option><option value="no">No</option></select></div>' +
-        '<div><label>Year built</label><input name="yearBuilt" type="number" min="1600" max="2100"></div>' +
-        '</div><div class="form-actions"><button class="btn primary" type="submit">Add property</button></div></form></div>';
       if (state.units.length) {
         var ld = ui.lookupDate || todayISO();
         h += '<div class="card"><h2>Rent on a date</h2><p class="sub">Pick any date — past, today, or future — and the app works out each unit\u2019s tenant and rent from the lease that covers that date. A date no lease covers shows as vacant. This is how rent is answered now: from leases, not from a year someone typed in.</p>' +
@@ -1165,12 +1343,11 @@
         (p.ownerOccupied && p.ownerOccupied !== 'unknown' ? ' · Owner-occupied: ' + esc(p.ownerOccupied) : '') + '</div>' +
         (p.notes ? '<div class="sub" style="margin-top:.3rem">' + esc(p.notes) + '</div>' : '') +
         '</div>' +
-        '<button class="btn small" type="button" data-prop-edit="' + p.id + '">' + (ui.editPropId === p.id ? 'Close editor' : 'Edit property') + '</button>' +
+        '<button class="btn small" type="button" data-edit-property-page="' + p.id + '">Edit property</button>' +
         '<button class="btn small danger" type="button" data-prop-del="' + p.id + '">Delete</button></div>' +
-        (ui.editPropId === p.id ? propEditFormHTML(p) : '') +
         '</div>';
-      h += '<div class="card"><h3>Units</h3><p class="sub">Select a unit to open its page — lease timeline, banked rent ledger, and registration history.</p>';
-      if (!units.length) h += '<div class="empty"><p>No units added yet — add the first one below.</p></div>';
+      h += '<div class="card"><div class="rowline"><div class="grow"><h3 style="margin:0">Units</h3><p class="sub" style="margin:.25rem 0 0">Select a unit to open its page — lease timeline, banked rent ledger, and registration history.</p></div><button class="btn primary small" type="button" data-add-unit-page="' + p.id + '">+ Add unit</button></div>';
+      if (!units.length) h += '<div class="empty" style="margin-top:.7rem"><p>No units yet.</p><p class="sub">Use “+ Add unit” to add the first unit — the form opens on its own page.</p></div>';
       else {
         var totRent = 0, totBanked = 0;
         h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Unit</th><th>Tenant today</th><th>Lease dates</th><th class="r">Rent /mo</th><th>Status</th><th class="r">Banked balance</th><th class="r">Leases</th></tr></thead><tbody>' +
@@ -1193,7 +1370,6 @@
           '</tbody><tfoot><tr class="totals"><td colspan="3">Totals</td><td class="r num">' + money(totRent) + '</td><td></td><td class="r num">' + money(totBanked) + '</td><td></td></tr></tfoot></table></div>';
       }
       h += '</div>';
-      h += '<div class="card"><h3>Add a unit</h3>' + unitAddFormHTML(p) + '</div>';
       return h;
     }
     function unitPageHTML(u) {
@@ -1210,7 +1386,7 @@
         (u.exempt ? '<div style="margin-top:.35rem"><span class="pill blue">' + esc(exemptLabel(u.exempt)) + '</span></div>' : '') +
         (u.notes ? '<div class="sub" style="margin-top:.3rem">' + esc(u.notes) + '</div>' : '') +
         '</div>' +
-        '<button class="btn small" type="button" data-unit-edit="' + u.id + '">' + (ui.editUnitId === u.id ? 'Close editor' : 'Edit unit') + '</button>' +
+        '<button class="btn small" type="button" data-edit-unit-page="' + u.id + '">Edit unit</button>' +
         '<button class="btn small danger" type="button" data-unit-del="' + u.id + '">Delete unit</button></div>';
       if (cur) {
         var bk = currentBanked(u);
@@ -1225,13 +1401,11 @@
       } else {
         h += '<div class="empty" style="margin-top:.8rem"><p>No leases for this unit yet. Add the earliest lease you have and work forward — each new lease\u2019s banked beginning pre-fills from the previous lease\u2019s banked end.</p></div>';
       }
-      if (ui.editUnitId === u.id) h += unitEditFormHTML(u);
       h += '</div>';
 
       /* lease timeline */
-      h += '<div class="card"><h3>Lease timeline</h3>' +
-        '<p class="sub">Each lease with its real <strong>start and end dates</strong> — leave the end date blank for an ongoing / month-to-month tenancy. <strong>Turnover</strong>, <strong>renewals</strong>, and <strong>vacancy gaps</strong> are inferred from the sequence. Select a lease to open its page: terms, rent schedule, and the document checklist for its signing.</p>';
-      if (!ls.length) h += '<div class="empty"><p>No leases yet — add the first one below.</p></div>';
+      h += '<div class="card"><div class="rowline"><div class="grow"><h3 style="margin:0">Lease timeline</h3><p class="sub" style="margin:.25rem 0 0">Each lease with its real <strong>start and end dates</strong> — leave the end date blank for an ongoing / month-to-month tenancy. <strong>Turnover</strong>, <strong>renewals</strong>, and <strong>vacancy gaps</strong> are inferred from the sequence. Select a lease to open its page: terms, rent schedule, and the document checklist for its signing.</p></div><button class="btn primary small" type="button" data-add-lease-page="' + u.id + '">+ Add lease</button></div>';
+      if (!ls.length) h += '<div class="empty" style="margin-top:.7rem"><p>No leases yet.</p><p class="sub">Use “+ Add lease” to add the first lease — the form opens on its own page.</p></div>';
       else {
         var asc = leasesForUnit(u.id);
         var entries = [];
@@ -1259,8 +1433,6 @@
               '<td>' + st + '</td></tr>';
           }).join('') + '</tbody></table></div>';
       }
-      h += '<div style="margin-top:.9rem"><button class="btn" type="button" data-lease-new="' + u.id + '">' + (ui.leaseFormOpen && !ui.editLeaseId ? 'Close form' : '+ Add a lease') + '</button></div>';
-      if (ui.leaseFormOpen && !ui.leaseDetailId) h += leaseFormHTML(u, ui.editLeaseId ? leaseById(ui.editLeaseId) : null);
       h += '</div>';
 
       /* banked rent ledger */
@@ -1362,7 +1534,7 @@
         (t.gapDays > 0 ? '<span class="pill amber">' + t.gapDays + '-day vacancy before this lease</span> ' : '') +
         '<span class="pill ' + (l.rightsAck ? 'green' : 'amber') + '">' + (l.rightsAck ? 'Rights doc acknowledged' : 'Rights ack missing') + '</span></div>' +
         '</div>' +
-        '<button class="btn small" type="button" data-lease-open-edit="' + l.id + '">' + (ui.leaseFormOpen && ui.editLeaseId === l.id ? 'Close editor' : 'Edit lease') + '</button>' +
+        '<button class="btn small" type="button" data-edit-lease-page="' + l.id + '">Edit lease</button>' +
         '<button class="btn small danger" type="button" data-lease-del="' + l.id + '">Delete lease</button></div>' +
         (overlap ? '<div class="alert amber" style="margin-top:.6rem"><p><span class="t">Overlapping leases.</span> This lease\u2019s dates overlap another lease for this unit — rent-on-a-date uses the later-starting lease. Fix the dates if that\u2019s not intended.</p></div>' : '') +
         '<table class="terms" style="margin-top:.7rem"><tbody>' +
@@ -1378,7 +1550,6 @@
         termRow('Rights acknowledgement', l.rightsAck ? 'On file' + (l.rightsAckDate ? ' · ' + fmtDate(l.rightsAckDate) : '') + ' <span class="sub">(keep the signed copy 3 years)</span>' : 'Not on file') +
         (l.notes ? termRow('Notes', esc(l.notes)) : '') +
         '</tbody></table>' +
-        (ui.leaseFormOpen && ui.editLeaseId === l.id ? leaseFormHTML(u, l) : '') +
         '</div>';
       /* rent schedule for the unit */
       var sched = leasesForUnit(u.id);
@@ -1403,10 +1574,11 @@
       return h;
     }
     function wireNav(el) {
-      $$('[data-nav-root]', el).forEach(function (b) { b.addEventListener('click', function () { ui.propId = null; ui.unitId = null; ui.leaseDetailId = null; ui.editLeaseId = null; ui.leaseFormOpen = false; renderUnits(); }); });
-      $$('[data-nav-prop]', el).forEach(function (b) { b.addEventListener('click', function () { ui.propId = b.getAttribute('data-nav-prop'); ui.unitId = null; ui.leaseDetailId = null; ui.editLeaseId = null; ui.leaseFormOpen = false; renderUnits(); }); });
-      $$('[data-nav-unit]', el).forEach(function (b) { b.addEventListener('click', function () { ui.unitId = b.getAttribute('data-nav-unit'); ui.leaseDetailId = null; ui.editLeaseId = null; ui.leaseFormOpen = false; renderUnits(); }); });
+      $$('[data-nav-root]', el).forEach(function (b) { b.addEventListener('click', function () { closeFormPage(); ui.propId = null; ui.unitId = null; ui.leaseDetailId = null; renderUnits(); }); });
+      $$('[data-nav-prop]', el).forEach(function (b) { b.addEventListener('click', function () { closeFormPage(); ui.propId = b.getAttribute('data-nav-prop'); ui.unitId = null; ui.leaseDetailId = null; renderUnits(); }); });
+      $$('[data-nav-unit]', el).forEach(function (b) { b.addEventListener('click', function () { closeFormPage(); ui.unitId = b.getAttribute('data-nav-unit'); ui.leaseDetailId = null; renderUnits(); }); });
       $$('[data-nav-back]', el).forEach(function (b) { b.addEventListener('click', function () {
+        if (ui.formPage) { closeFormPage(); renderUnits(); return; }
         if (ui.leaseDetailId) { ui.leaseDetailId = null; ui.editLeaseId = null; ui.leaseFormOpen = false; }
         else if (ui.unitId) ui.unitId = null;
         else if (ui.propId) ui.propId = null;
@@ -1414,19 +1586,23 @@
       }); });
       $$('[data-goto-unit]', el).forEach(function (n) { n.addEventListener('click', function () {
         var id = n.getAttribute('data-goto-unit'); var u = unitById(id); if (!u) return;
-        ui.unitId = id; ui.propId = u.propertyId; ui.leaseDetailId = null; ui.editLeaseId = null; ui.leaseFormOpen = false; renderUnits();
+        closeFormPage(); ui.unitId = id; ui.propId = u.propertyId; ui.leaseDetailId = null; renderUnits();
       }); });
       $$('[data-goto-lease]', el).forEach(function (n) { n.addEventListener('click', function (e) {
         if (e.target.closest && e.target.closest('a,button,input,select,form,label')) return;
         var id = n.getAttribute('data-goto-lease'); var l = leaseById(id); if (!l) return;
-        ui.leaseDetailId = id; ui.unitId = l.unitId; var u = unitById(l.unitId); if (u) ui.propId = u.propertyId;
-        ui.editLeaseId = null; ui.leaseFormOpen = false; renderUnits(); window.scrollTo(0, 0);
+        closeFormPage(); ui.leaseDetailId = id; ui.unitId = l.unitId; var u = unitById(l.unitId); if (u) ui.propId = u.propertyId;
+        renderUnits(); window.scrollTo(0, 0);
       }); });
-      $$('[data-lease-open-edit]', el).forEach(function (b) { b.addEventListener('click', function () {
-        var id = b.getAttribute('data-lease-open-edit');
-        if (ui.editLeaseId === id && ui.leaseFormOpen) { ui.editLeaseId = null; ui.leaseFormOpen = false; } else { ui.editLeaseId = id; ui.leaseFormOpen = true; }
-        renderUnits();
-      }); });
+      $$('[data-lease-open-edit]', el).forEach(function (b) { b.addEventListener('click', function () { openEditLease(b.getAttribute('data-lease-open-edit')); }); });
+      /* dedicated form page openers */
+      $$('[data-add-property]', el).forEach(function (b) { b.addEventListener('click', function () { openAddProperty(); }); });
+      $$('[data-edit-property-page]', el).forEach(function (b) { b.addEventListener('click', function () { openEditProperty(b.getAttribute('data-edit-property-page')); }); });
+      $$('[data-add-unit-page]', el).forEach(function (b) { b.addEventListener('click', function () { openAddUnit(b.getAttribute('data-add-unit-page')); }); });
+      $$('[data-edit-unit-page]', el).forEach(function (b) { b.addEventListener('click', function () { openEditUnit(b.getAttribute('data-edit-unit-page')); }); });
+      $$('[data-add-lease-page]', el).forEach(function (b) { b.addEventListener('click', function () { openAddLease(b.getAttribute('data-add-lease-page')); }); });
+      $$('[data-edit-lease-page]', el).forEach(function (b) { b.addEventListener('click', function () { openEditLease(b.getAttribute('data-edit-lease-page')); }); });
+      $$('[data-form-cancel]', el).forEach(function (b) { b.addEventListener('click', function () { closeFormPage(); renderUnits(); }); });
     }
     function renderUnits() {
       ensureStateShape();
@@ -1442,7 +1618,17 @@
         var u2 = unitById(ui.unitId); if (u2) ui.propId = u2.propertyId;
       }
       var h;
-      if (ui.leaseDetailId) h = leasePageHTML(leaseById(ui.leaseDetailId));
+      if (ui.formPage) {
+        var fp = ui.formPage;
+        if (fp.kind === 'add-property') h = addPropertyPageHTML();
+        else if (fp.kind === 'edit-property' && propById(fp.id)) h = editPropertyPageHTML(propById(fp.id));
+        else if (fp.kind === 'add-unit' && propById(fp.propId)) h = addUnitPageHTML(propById(fp.propId));
+        else if (fp.kind === 'edit-unit' && unitById(fp.id)) h = editUnitPageHTML(unitById(fp.id));
+        else if (fp.kind === 'add-lease' && unitById(fp.unitId)) h = addLeasePageHTML(unitById(fp.unitId));
+        else if (fp.kind === 'edit-lease' && leaseById(fp.id)) h = editLeasePageHTML(leaseById(fp.id));
+        else { ui.formPage = null; h = propertiesPageHTML(); }
+      }
+      else if (ui.leaseDetailId) h = leasePageHTML(leaseById(ui.leaseDetailId));
       else if (ui.unitId) h = unitPageHTML(unitById(ui.unitId));
       else if (ui.propId) h = propertyPageHTML(propById(ui.propId));
       else h = propertiesPageHTML();
@@ -1738,24 +1924,26 @@
           state.registrations = state.registrations.filter(function (x) { return removedUnits.indexOf(x.unitId) === -1; });
           state.years = state.years.filter(function (x) { return removedUnits.indexOf(x.unitId) === -1; });
           if (removedUnits.indexOf(ui.unitId) !== -1) ui.unitId = null;
+          closeFormPage(); ui.propId = null; ui.leaseDetailId = null;
           markDirty(); toast('Property deleted.'); renderUnits();
         });
       }); });
       $$('[data-prop-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
         e.preventDefault(); var p = propById(form.getAttribute('data-prop-form')); if (!p) return;
         ['name', 'address', 'city', 'state', 'zip', 'ownerOccupied', 'licenseNo', 'notes', 'pre1978', 'yearBuilt'].forEach(function (k) { if (form[k]) p[k] = form[k].value.trim ? form[k].value.trim() : form[k].value; });
-        ui.editPropId = null; markDirty(); toast('Property saved.'); renderUnits();
+        ui.propId = p.id; closeFormPage(); markDirty(); toast('Property saved.'); renderUnits();
       }); });
       var paf = $('#propAddForm', el);
       if (paf) paf.addEventListener('submit', function (e) {
         e.preventDefault();
         state.properties.push({ id: uid(), name: paf.name.value.trim(), address: paf.address.value.trim(), city: paf.city.value.trim(), state: paf.state.value.trim(), zip: paf.zip.value.trim(), ownerOccupied: paf.ownerOccupied.value, licenseNo: '', notes: '', pre1978: paf.pre1978 ? paf.pre1978.value : 'unknown', yearBuilt: paf.yearBuilt ? paf.yearBuilt.value : '' });
+        closeFormPage(); ui.propId = null; ui.unitId = null; ui.leaseDetailId = null;
         markDirty(); toast('Property added.'); renderUnits();
       });
       $$('[data-unit-add]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
         e.preventDefault();
         var nu = { id: uid(), propertyId: form.getAttribute('data-unit-add'), label: form.label.value.trim(), beds: form.beds.value, baths: form.baths.value, kitchen: form.kitchen.value, baseRent: form.baseRent.value, baseBasis: form.baseBasis.value, exempt: form.exempt.value, notes: '' };
-        state.units.push(nu); ui.unitId = nu.id; markDirty(); toast('Unit ' + nu.label + ' added.'); renderUnits();
+        state.units.push(nu); ui.propId = nu.propertyId; ui.unitId = null; closeFormPage(); markDirty(); toast('Unit ' + nu.label + ' added.'); renderUnits();
       }); });
       var lk = $('#lookupDate', el);
       if (lk) lk.addEventListener('change', function () { ui.lookupDate = lk.value || todayISO(); renderUnits(); });
@@ -1774,23 +1962,24 @@
           state.leases = state.leases.filter(function (x) { return x.unitId !== id; });
           state.registrations = state.registrations.filter(function (x) { return x.unitId !== id; });
           state.years = state.years.filter(function (x) { return x.unitId !== id; });
-          ui.unitId = null; markDirty(); toast('Unit deleted.'); renderUnits();
+          closeFormPage(); ui.unitId = null; ui.leaseDetailId = null; markDirty(); toast('Unit deleted.'); renderUnits();
         });
       }); });
       $$('[data-unit-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
         e.preventDefault(); var u = unitById(form.getAttribute('data-unit-form')); if (!u) return;
         ['label', 'beds', 'baths', 'kitchen', 'baseRent', 'baseBasis', 'exempt', 'notes'].forEach(function (k) { u[k] = form[k].value; });
-        u.label = u.label.trim(); ui.editUnitId = null; markDirty(); toast('Unit saved.'); renderUnits();
+        u.label = u.label.trim(); ui.unitId = u.id; closeFormPage(); markDirty(); toast('Unit saved.'); renderUnits();
       }); });
-      $$('[data-lease-new]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editLeaseId = null; ui.leaseFormOpen = !ui.leaseFormOpen; renderUnits(); }); });
-      $$('[data-lease-edit]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editLeaseId = b.getAttribute('data-lease-edit'); ui.leaseFormOpen = true; renderUnits(); }); });
-      $$('[data-lease-cancel]', el).forEach(function (b) { b.addEventListener('click', function () { ui.editLeaseId = null; ui.leaseFormOpen = false; renderUnits(); }); });
+      $$('[data-lease-new]', el).forEach(function (b) { b.addEventListener('click', function () { var uidForLease = b.getAttribute('data-lease-new'); if (uidForLease && unitById(uidForLease)) openAddLease(uidForLease); }); });
+      $$('[data-lease-edit]', el).forEach(function (b) { b.addEventListener('click', function () { openEditLease(b.getAttribute('data-lease-edit')); }); });
+      $$('[data-lease-cancel]', el).forEach(function (b) { b.addEventListener('click', function () { closeFormPage(); renderUnits(); }); });
       $$('[data-lease-del]', el).forEach(function (b) { b.addEventListener('click', function () {
         var id = b.getAttribute('data-lease-del');
         var l = leaseById(id);
         askConfirm('Delete lease?', 'Delete the lease ' + (l ? fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') : '') + ' for this unit? Turnover and rent history are inferred from the lease sequence, so deleting one changes its neighbours.', 'Delete lease').then(function (ok) {
           if (!ok) return;
           state.leases = state.leases.filter(function (x) { return x.id !== id; });
+          closeFormPage(); if (ui.leaseDetailId === id) ui.leaseDetailId = null;
           markDirty(); toast('Lease deleted.'); renderUnits();
         });
       }); });
@@ -1808,16 +1997,21 @@
         if (!rec.startDate) { toast('Enter the lease start date — rent and turnover are worked out from the dates.'); return; }
         if (rec.endDate && rec.endDate < rec.startDate) { toast('The end date is before the start date — fix the dates and save again.'); return; }
         var dep = num(rec.deposit), rent = num(rec.rent);
+        var savedLeaseId = editId || null;
         if (editId) {
           var existing = leaseById(editId);
           if (existing) Object.keys(rec).forEach(function (k) { existing[k] = rec[k]; });
           toast('Lease saved.');
         } else {
-          rec.id = uid(); rec.unitId = unitId; rec.checklist = {}; state.leases.push(rec);
+          rec.id = uid(); savedLeaseId = rec.id; rec.unitId = unitId; rec.checklist = {}; state.leases.push(rec);
           toast('Lease added — turnover vs. the previous lease was inferred automatically.');
         }
         if (dep != null && rent != null && dep > rent) toast('Saved — but note: deposit exceeds the one-month cap.');
-        ui.editLeaseId = null; ui.leaseFormOpen = false; markDirty(); renderUnits();
+        closeFormPage();
+        ui.unitId = unitId;
+        /* Edit returns to the lease detail page; Add returns to the parent unit page. */
+        ui.leaseDetailId = editId ? savedLeaseId : null;
+        markDirty(); renderUnits();
       }); });
       $$('[data-reg-toggle]', el).forEach(function (cb) { cb.addEventListener('change', function () {
         var parts = cb.getAttribute('data-reg-toggle').split(':'); var unitId = parts[0], yr = Number(parts[1]);
@@ -2528,7 +2722,7 @@
       ensureStateShape();
       savedFileHandle = handle || null;
       ui.fileName = fileName; ui.dirty = false;
-      ui.unitId = null; ui.editLeaseId = null; ui.leaseFormOpen = false; ui.editDocId = null;
+      ui.unitId = null; ui.propId = null; ui.leaseDetailId = null; ui.formPage = null; ui.editLeaseId = null; ui.leaseFormOpen = false; ui.editDocId = null;
       toast('Loaded ' + fileName + ' — previous data kept as a snapshot under Data & JSON.');
       render();
     }
@@ -2578,7 +2772,7 @@
         ui.snapshot = clone(state); ui.snapshotName = ui.fileName || 'previous data';
         state = { format: FILE_FORMAT, version: FILE_VERSION, landlord: '', properties: [defaultProperty()], units: [], leases: [], registrations: [], years: [], tasks: [], aip: seedState().aip, docs: defaultDocs(), docRecords: [], _migratedV2: true };
         savedFileHandle = null;
-        ui.fileName = null; ui.unitId = null; ui.editLeaseId = null; ui.leaseFormOpen = false;
+        ui.fileName = null; ui.unitId = null; ui.propId = null; ui.leaseDetailId = null; ui.formPage = null; ui.editLeaseId = null; ui.leaseFormOpen = false;
         markDirty(); toast('New file started — rename “Property #1” to get going.'); render();
       });
     }
@@ -2586,7 +2780,41 @@
     $('#loadBtnTop').addEventListener('click', loadJSON);
     window.addEventListener('beforeunload', function (e) { if (ui.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+    /* ================= color scheme changer =================
+       UI preference only: stored in localStorage under its own key, never
+       written into the exported rentals JSON. Default is Ledger Green. */
+    var SCHEMES = ['ledger', 'navy', 'oxblood', 'brass', 'graphite'];
+    var SCHEME_KEY = 'portland-rentals-color-scheme';
+    function currentScheme() {
+      var s = document.documentElement.getAttribute('data-scheme');
+      return (s && SCHEMES.indexOf(s) !== -1) ? s : 'ledger';
+    }
+    function applyScheme(name, announce) {
+      if (SCHEMES.indexOf(name) === -1) name = 'ledger';
+      if (name === 'ledger') document.documentElement.removeAttribute('data-scheme');
+      else document.documentElement.setAttribute('data-scheme', name);
+      try { window.localStorage.setItem(SCHEME_KEY, name); } catch (e) { /* storage unavailable */ }
+      var sel = $('#schemeSelect'); if (sel) sel.value = name;
+      $$('[data-scheme-btn]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-scheme-btn') === name ? 'true' : 'false'); });
+      if (announce) {
+        var labels = { ledger: 'Ledger Green', navy: 'Ink Navy', oxblood: 'Oxblood', brass: 'Brass & Ochre', graphite: 'Graphite' };
+        toast('Color scheme: ' + labels[name] + '.');
+      }
+    }
+    function initSchemeControl() {
+      var sel = $('#schemeSelect');
+      if (sel) {
+        sel.value = currentScheme();
+        sel.addEventListener('change', function () { applyScheme(sel.value, true); });
+      }
+      $$('[data-scheme-btn]').forEach(function (b) {
+        b.setAttribute('aria-pressed', b.getAttribute('data-scheme-btn') === currentScheme() ? 'true' : 'false');
+        b.addEventListener('click', function () { applyScheme(b.getAttribute('data-scheme-btn'), true); });
+      });
+    }
+
     /* ================= init ================= */
+    initSchemeControl();
     ensureStateShape();
     render();
     </script>
