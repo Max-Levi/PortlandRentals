@@ -496,6 +496,7 @@
       return '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 });
     }
     function pct(n) { return n == null || isNaN(n) ? '—' : (Math.round(n * 100) / 100) + '%'; }
+    function round2(n) { return Math.round(n * 100) / 100; }
     function todayISO() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
     function fmtDate(iso) {
       if (!iso) return '—';
@@ -550,7 +551,8 @@
         aip: [
           { year: 2022, pct: 4.3 }, { year: 2023, pct: 7.0 }, { year: 2024, pct: 2.0 },
           { year: 2025, pct: 2.5 }, { year: 2026, pct: 2.2 }, { year: 2027, pct: 2.6 }
-        ]
+        ],
+        bankedAdjustments: []
       };
     }
 
@@ -620,7 +622,36 @@
       var hits = leasesForUnit(unitId).filter(function (l) { return leaseCovers(l, iso); });
       return hits.length ? hits[hits.length - 1] : null;
     }
-    function rentOnDate(unitId, iso) { var l = leaseOnDate(unitId, iso); return l ? num(l.rent) : null; }
+    function rentOnDate(unitId, iso) { var l = leaseOnDate(unitId, iso); return l ? rentInEffectForLease(l, iso) : null; }
+    /* ---- dated mid-lease rent adjustments ----
+       A lease may carry dated rent adjustments (l.rentAdjustments:
+       [{date, rent}, …]) for rent changes that took effect mid-lease,
+       under the same tenants. The rent in effect on a date is the
+       lease's starting rent, replaced by the latest adjustment dated
+       on or before that date. Every rent-history consumer — rent on a
+       date, the banked-rent computation, prorated rent charged, the
+       allowed-increase panel — reads rent through these helpers, so
+       an adjustment is honoured everywhere, not just at lease starts. */
+    function leaseRentAdjustments(l) {
+      if (!l || !Array.isArray(l.rentAdjustments)) return [];
+      var out = [];
+      l.rentAdjustments.forEach(function (a, i) {
+        if (!a) return;
+        var d = a.date || a.effectiveDate || '';
+        var r = num(a.rent != null ? a.rent : (a.newRent != null ? a.newRent : a.amount));
+        if (!d || r == null) return;
+        out.push({ id: a.id || '', date: d, rent: r, idx: i, note: a.note || a.notes || '', noticeDate: a.noticeDate || '' });
+      });
+      out.sort(function (a, b) { if (a.date !== b.date) return a.date < b.date ? -1 : 1; return a.idx - b.idx; });
+      return out;
+    }
+    function rentInEffectForLease(l, iso) {
+      if (!l) return null;
+      var r = num(l.rent);
+      if (r == null || !iso) return r;
+      leaseRentAdjustments(l).forEach(function (a) { if (a.date <= iso) r = a.rent; });
+      return r;
+    }
     function prevLease(unitId, lease) {
       var ls = leasesForUnit(unitId); var idx = ls.indexOf(lease);
       return idx > 0 ? ls[idx - 1] : null;
@@ -642,22 +673,198 @@
       }
       return { type: 'unknown', isNewTenant: true, gapDays: gap, label: 'Tenancy change (tenant name missing)', reason: 'A tenant name is missing on this or the previous lease, so turnover cannot be fully inferred — treated as a new tenancy for document purposes.' + gapNote };
     }
+    /* ---- banked rent: COMPUTED from the lease history, never typed in ----
+       One model drives the Banked Rent Ledger, the Rent Roll banked
+       column, the Year-End Close, the lease pages, the journal, and the
+       calculator, so every number ties out. Per unit, walk the leases in
+       date order starting from the unit's "banked rent carried in"
+       (the only manual balance — it predates the earliest lease on file):
+       • At each rent change — lease starts AND dated mid-lease rent
+         adjustments alike, merged into one chronological stream:
+         allowance = AIP% for the year of the change × the rent in
+         effect just before it (which itself reflects any earlier
+         adjustments under the same lease), plus 5% of Base Rent when
+         the change is a lease start that is a turnover (inferred) —
+         never at a mid-lease adjustment, where the tenants are the
+         same. Increase taken below the allowance earns
+         the difference; an increase above it consumes the balance, and
+         any excess over allowance + balance — or over the 10% cap — is
+         flagged as over the lawful maximum.
+       • At each calendar year-end where the unit was occupied, a tenancy
+         was already running entering the year, and NO rent change
+         occurred that year, that year's AIP allowance accrues as earned
+         ("Year-end accrual"). The first calendar year on file never
+         accrues (the rent was set that year); vacant years never accrue.
+       • Dated manual adjustment lines (state.bankedAdjustments) apply
+         on top — Rent Board fair-return increases, corrections, etc.
+       Banked figures stored on leases by older versions of the app
+       (bankedBegin / bankedEarned / bankedUsed / incBanked) are ignored:
+       the computed model wins. With `cutoff` (an ISO date), only events
+       strictly before it count — used for "balance available before a
+       new lease starting on that date". */
+    function aipInfo(year) {
+      var y = Number(year);
+      var exact = aipFor(y);
+      if (exact != null) return { pct: exact, estimated: false };
+      var sorted = (state.aip || []).slice().sort(function (a, b) { return a.year - b.year; });
+      if (!sorted.length) return { pct: null, estimated: true };
+      var best = null;
+      sorted.forEach(function (a) { if (a.year <= y) best = a; });
+      if (!best) best = sorted[0];
+      return { pct: best.pct, estimated: true };
+    }
+    function computeBanked(unitId, cutoff, excludeAdjId) {
+      var u = unitById(unitId);
+      var ls = leasesForUnit(unitId);
+      var carried = u ? num(u.bankedCarriedIn) : null;
+      var base = u ? num(u.baseRent) : null;
+      var entries = [];
+      var firstStart = ls.length ? (ls[0].startDate || '') : '';
+      if (carried != null) entries.push({ kind: 'opening', date: firstStart || todayISO(), seq: 0, amount: carried });
+      var changeYears = {};
+      /* One chronological stream of rent events: every lease start plus
+         every dated mid-lease rent adjustment on every lease, sorted by
+         date. Walking it in order, "rent in effect just before" always
+         reflects prior adjustments within the same lease, so an
+         adjustment gets the same allowance math as a lease start —
+         minus the new-tenancy component, which is lease-start-only. */
+      var rawChanges = [];
+      ls.forEach(function (l, li) {
+        if (!l.startDate) return;
+        rawChanges.push({ kind: 'lease-start', date: l.startDate, order: li * 10000, leaseId: l.id, tenant: l.tenant || '', newRent: num(l.rent) });
+        leaseRentAdjustments(l).forEach(function (a, ai) {
+          if (excludeAdjId && a.id === excludeAdjId) return; /* the increase being edited on its form page — its own effect is what the panel is solving for */
+          rawChanges.push({ kind: 'rent-adjustment', date: a.date, order: li * 10000 + 1 + ai, leaseId: l.id, tenant: l.tenant || '', newRent: a.rent, note: a.note });
+        });
+      });
+      rawChanges.sort(function (a, b) { if (a.date !== b.date) return a.date < b.date ? -1 : 1; return a.order - b.order; });
+      var prevRent = null;
+      rawChanges.forEach(function (ev) {
+        if (ev.newRent == null) return;
+        if (prevRent != null && Math.abs(ev.newRent - prevRent) > 0.004) {
+          var yr = Number(ev.date.slice(0, 4)); if (isNaN(yr)) yr = null;
+          if (yr != null) changeYears[yr] = true;
+          entries.push({ kind: 'change', date: ev.date, seq: 2, leaseId: ev.leaseId, tenant: ev.tenant, prevRent: prevRent, newRent: ev.newRent, year: yr, isAdjustment: ev.kind === 'rent-adjustment', note: ev.note || '' });
+        }
+        prevRent = ev.newRent;
+      });
+      if (firstStart) {
+        var y0 = Number(firstStart.slice(0, 4)) + 1;
+        var y1 = Number(todayISO().slice(0, 4));
+        for (var y = y0; y <= y1; y++) {
+          if (changeYears[y]) continue;
+          var dec31 = y + '-12-31';
+          if (dec31 > todayISO()) continue;
+          var rentBasis = null;
+          ls.forEach(function (l) {
+            if (!l.startDate || l.startDate > dec31) return;
+            if (l.endDate && l.endDate < y + '-01-01') return;
+            var thru = (!l.endDate || l.endDate > dec31) ? dec31 : l.endDate;
+            if (rentBasis == null || thru >= rentBasis.thru) rentBasis = { thru: thru, rent: rentInEffectForLease(l, thru) };
+          });
+          if (!rentBasis || rentBasis.rent == null) continue;
+          var ai = aipInfo(y); if (ai.pct == null) continue;
+          entries.push({ kind: 'accrual', date: dec31, seq: 3, year: y, rent: rentBasis.rent, aipPct: ai.pct, estimated: ai.estimated, amount: round2(rentBasis.rent * ai.pct / 100) });
+        }
+      }
+      (state.bankedAdjustments || []).filter(function (a) { return a.unitId === unitId; }).forEach(function (a) {
+        var amt = num(a.amount); if (amt == null || !a.date) return;
+        entries.push({ kind: 'adjustment', date: a.date, seq: 1, adjId: a.id, amount: amt, note: a.note || '' });
+      });
+      if (cutoff) entries = entries.filter(function (e) { return e.date && e.date < cutoff; });
+      entries.sort(function (a, b) { if (a.date !== b.date) return a.date < b.date ? -1 : 1; return a.seq - b.seq; });
+      var balance = 0;
+      var rows = [];
+      var perLease = {};
+      entries.forEach(function (e) {
+        var row = { date: e.date, kind: e.kind, leaseId: e.leaseId || null, adjId: e.adjId || null, event: '', earned: null, used: null, warn: '', balance: null };
+        if (e.kind === 'opening') {
+          balance = round2(balance + e.amount);
+          row.event = 'Opening balance — banked rent carried in (predates the earliest lease on file)';
+        } else if (e.kind === 'adjustment') {
+          balance = round2(balance + e.amount);
+          if (e.amount > 0) row.earned = e.amount; else if (e.amount < 0) row.used = -e.amount;
+          row.event = 'Manual adjustment' + (e.note ? ' — ' + e.note : '');
+        } else if (e.kind === 'accrual') {
+          balance = round2(balance + e.amount);
+          row.earned = e.amount;
+          row.event = 'Year-end accrual — no increase taken in ' + e.year + ' (AIP ' + e.aipPct + '% of ' + money(e.rent) + '/mo' + (e.estimated ? '; AIP estimated — not in the table' : '') + ')';
+        } else if (e.kind === 'change') {
+          var ai2 = aipInfo(e.year);
+          var aipAmt = ai2.pct == null ? 0 : round2(e.prevRent * ai2.pct / 100);
+          var leaseObj = leaseById(e.leaseId);
+          var t = leaseObj ? turnoverForLease(unitId, leaseObj) : { type: '' };
+          /* The 5%-of-Base-Rent new-tenancy component applies ONLY at a
+             lease start that is an inferred turnover — never at a
+             mid-lease adjustment (same tenants throughout). */
+          var ntAmt = (!e.isAdjustment && t.type === 'new-tenancy' && base != null) ? round2(base * 0.05) : 0;
+          var allowance = round2(aipAmt + ntAmt);
+          var cap = round2(e.prevRent * 0.10);
+          var inc = round2(e.newRent - e.prevRent);
+          var effInc = Math.max(inc, 0);
+          var earned = 0, used = 0, warns = [];
+          if (effInc < allowance) earned = round2(allowance - effInc);
+          else if (effInc > allowance) {
+            var over = round2(effInc - allowance);
+            used = round2(Math.min(Math.max(balance, 0), over));
+            if (over > balance + 0.005) warns.push('exceeds the lawful maximum by ' + money(round2(over - Math.max(balance, 0))));
+          }
+          if (inc > cap + 0.005) warns.push('the increase of ' + money(inc) + ' exceeds the 10% cap of ' + money(cap));
+          balance = round2(balance + earned - used);
+          row.earned = earned !== 0 ? earned : null;
+          row.used = used !== 0 ? used : null;
+          row.warn = warns.join('; ');
+          row.isAdjustment = !!e.isAdjustment;
+          row.prevRent = e.prevRent;
+          row.newRent = e.newRent;
+          if (e.isAdjustment) {
+            row.event = 'Rent ' + (inc >= 0 ? 'increased' : 'decreased') + ' ' + money(e.prevRent) + ' → ' + money(e.newRent) + ' — mid-lease adjustment under the lease of ' + (e.tenant || 'tenant not recorded') + (leaseObj && leaseObj.startDate ? ' (began ' + fmtDate(leaseObj.startDate) + ')' : '') + (e.note ? ' · ' + e.note : '') + ' · allowance ' + money(allowance) + ' (AIP ' + money(aipAmt) + (ai2.estimated ? ', AIP estimated' : '') + ')';
+          } else {
+            row.event = 'Rent ' + (inc >= 0 ? 'increased' : 'decreased') + ' ' + money(e.prevRent) + ' → ' + money(e.newRent) + ' — lease of ' + (e.tenant || 'tenant not recorded') + ' begins · allowance ' + money(allowance) + ' (AIP ' + money(aipAmt) + (ntAmt ? ' + new tenancy ' + money(ntAmt) : '') + (ai2.estimated ? ', AIP estimated' : '') + ')';
+          }
+          /* A lease can carry several change events (its start plus its
+             mid-lease adjustments) — aggregate them so per-lease
+             consumers (lease page, journal) see the lease's totals. */
+          var agg = perLease[e.leaseId];
+          if (agg) {
+            agg.earned = round2(agg.earned + earned); agg.used = round2(agg.used + used);
+            agg.allowance = round2(agg.allowance + allowance); agg.aipAmt = round2(agg.aipAmt + aipAmt);
+            agg.ntAmt = round2(agg.ntAmt + ntAmt); agg.inc = round2(agg.inc + inc);
+            agg.warn = [agg.warn, row.warn].filter(Boolean).join('; ');
+            agg.events = (agg.events || 1) + 1;
+          } else {
+            perLease[e.leaseId] = { earned: earned, used: used, warn: row.warn, allowance: allowance, aipAmt: aipAmt, ntAmt: ntAmt, inc: inc, events: 1 };
+          }
+        }
+        row.balance = balance;
+        rows.push(row);
+      });
+      var perLeaseEnd = {};
+      ls.forEach(function (l) {
+        if (!l.startDate) { perLeaseEnd[l.id] = null; return; }
+        var end = null;
+        rows.forEach(function (r) { if (r.date && r.date <= l.startDate) end = r.balance; });
+        perLeaseEnd[l.id] = end;
+      });
+      return { rows: rows, balance: rows.length ? balance : (carried != null ? carried : 0), hasData: carried != null || rows.length > 0, perLease: perLease, perLeaseEnd: perLeaseEnd, carried: carried };
+    }
     function bankedEnd(l) {
-      var b = num(l.bankedBegin), e = num(l.bankedEarned), u = num(l.bankedUsed);
-      if (b == null && e == null && u == null) return null;
-      return (b || 0) + (e || 0) - (u || 0);
+      if (!l || !l.unitId) return null;
+      var cb = computeBanked(l.unitId);
+      if (!cb.hasData) return null;
+      var end = cb.perLeaseEnd[l.id];
+      return end != null ? end : (cb.carried != null ? cb.carried : 0);
     }
     function latestLease(unitId) { var ls = leasesForUnit(unitId); return ls.length ? ls[ls.length - 1] : null; }
     function currentLease(unit) { return leaseOnDate(unit.id, todayISO()) || latestLease(unit.id); }
     function currentRent(unit) {
       var r = rentOnDate(unit.id, todayISO());
       if (r != null) return r;
-      var ll = latestLease(unit.id); return ll ? num(ll.rent) : null;
+      var ll = latestLease(unit.id); return ll ? rentInEffectForLease(ll, ll.endDate || todayISO()) : null;
     }
     function currentBanked(unit) {
-      var ls = leasesDesc(unit.id);
-      for (var i = 0; i < ls.length; i++) { var be = bankedEnd(ls[i]); if (be != null) return be; }
-      return null;
+      var cb = computeBanked(unit.id);
+      return cb.hasData ? cb.balance : null;
     }
     /* ---- annual registration records (derived years, stored filed state) ---- */
     function regFor(unitId, year) {
@@ -706,23 +913,7 @@
       if (cl && cl.startDate) return addYearsISO(cl.startDate, 1);
       return '';
     }
-    function bankedLedgerRows(unitId) {
-      var rows = []; var running = null;
-      leasesForUnit(unitId).forEach(function (l) {
-        var b = num(l.bankedBegin), e = num(l.bankedEarned), u = num(l.bankedUsed);
-        if (b == null && e == null && u == null) return;
-        var end = bankedEnd(l); if (end != null) running = end;
-        var events = [];
-        if (b != null && rows.length === 0) events.push('Opening banked balance carried in');
-        var t = turnoverForLease(unitId, l);
-        if (num(l.incBanked)) events.push('Increase taken using banked rent (' + money(num(l.incBanked)) + ')');
-        if (e != null && e > 0) events.push('Allowable increase not taken — banked');
-        if (t.isNewTenant && t.type !== 'first') events.push('New tenancy');
-        if (!events.length) events.push('Lease beginning ' + fmtDate(l.startDate));
-        rows.push({ leaseId: l.id, date: l.effectiveDate || l.startDate, event: events.join('; '), earned: e, used: u, balance: running });
-      });
-      return rows;
-    }
+    function bankedLedgerRows(unitId) { return computeBanked(unitId).rows; }
     function rentChargedYear(unitId, year) {
       var total = 0, any = false;
       var y0 = year + '-01-01', y1 = year + '-12-31';
@@ -731,8 +922,18 @@
         var s = l.startDate > y0 ? l.startDate : y0;
         var e = (!l.endDate || l.endDate > y1) ? y1 : l.endDate;
         if (e < s) return;
-        var r = num(l.rent); if (r == null) return;
-        total += r * (daysBetween(s, e) + 1) / 30.4375; any = true;
+        if (num(l.rent) == null) return;
+        /* Prorate in segments split at the lease's dated mid-lease
+           rent adjustments, so a mid-year adjustment charges the old
+           rent up to the adjustment and the new rent after it. */
+        var points = [{ d: s, r: rentInEffectForLease(l, s) }];
+        leaseRentAdjustments(l).forEach(function (a) { if (a.date > s && a.date <= e) points.push({ d: a.date, r: a.rent }); });
+        points.forEach(function (pt, i) {
+          if (pt.r == null) return;
+          var segEnd = (i + 1 < points.length) ? addDays(points[i + 1].d, -1) : e;
+          if (segEnd < pt.d) return;
+          total += pt.r * (daysBetween(pt.d, segEnd) + 1) / 30.4375; any = true;
+        });
       });
       return any ? Math.round(total * 100) / 100 : null;
     }
@@ -763,7 +964,21 @@
         leasesForUnit(u.id).forEach(function (l) {
           if (l.startDate) evs.push({ date: l.startDate, type: 'lease', unitId: u.id, leaseId: l.id, where: where(u), event: 'Lease signed', detail: (l.tenant || 'Tenant not recorded') + ' · ' + money(num(l.rent)) + '/mo · ' + turnoverForLease(u.id, l).label });
           if (l.noticeDate) evs.push({ date: l.noticeDate, type: 'increase', unitId: u.id, leaseId: l.id, where: where(u), event: 'Increase notice given', detail: 'For increase effective ' + (l.effectiveDate ? fmtDate(l.effectiveDate) : '—') });
-          if (l.effectiveDate) evs.push({ date: l.effectiveDate, type: 'increase', unitId: u.id, leaseId: l.id, where: where(u), event: 'Increase effective', detail: 'AIP ' + money(num(l.incAip)) + ' · new tenancy ' + money(num(l.incNewTenancy)) + ' · banked ' + money(num(l.incBanked)) });
+          if (l.effectiveDate) { var bcJ = computeBanked(u.id).perLease[l.id]; evs.push({ date: l.effectiveDate, type: 'increase', unitId: u.id, leaseId: l.id, where: where(u), event: 'Increase effective', detail: 'AIP ' + money(num(l.incAip)) + ' · new tenancy ' + money(num(l.incNewTenancy)) + ' · banked used ' + money(bcJ ? bcJ.used : null) + ' · banked earned ' + money(bcJ ? bcJ.earned : null) + ' (computed)' }); }
+          /* Mid-lease rent increases (dated adjustments on this lease)
+             are journal events in their own right — the earned/used
+             figures come from the same computed banked row the ledger
+             shows for that date, so the journal and ledger tie out. */
+          leaseRentAdjustments(l).forEach(function (a) {
+            var cbRowsJ = computeBanked(u.id).rows;
+            var brow = null;
+            cbRowsJ.forEach(function (r) { if (r.kind === 'change' && r.isAdjustment && r.leaseId === l.id && r.date === a.date) brow = r; });
+            if (a.noticeDate) evs.push({ date: a.noticeDate, type: 'increase', unitId: u.id, leaseId: l.id, where: where(u), event: 'Increase notice given', detail: 'For mid-lease increase effective ' + fmtDate(a.date) + ' under the lease of ' + (l.tenant || 'tenant not recorded') });
+            var det = brow
+              ? 'Rent ' + money(brow.prevRent != null ? brow.prevRent : null) + ' → ' + money(a.rent) + '/mo · banked used ' + money(brow.used) + ' · banked earned ' + money(brow.earned) + ' (computed)' + (brow.warn ? ' · OVER LIMIT: ' + brow.warn : '')
+              : 'Rent set to ' + money(a.rent) + '/mo — no change from the rent in effect, so no banked effect';
+            evs.push({ date: a.date, type: 'increase', unitId: u.id, leaseId: l.id, where: where(u), event: a.rent != null && brow && brow.prevRent != null && a.rent < brow.prevRent ? 'Mid-lease rent decrease' : 'Mid-lease rent increase', detail: det + (a.note ? ' · ' + a.note : '') });
+          });
           if (l.rightsAck && l.rightsAckDate) evs.push({ date: l.rightsAckDate, type: 'document', unitId: u.id, leaseId: l.id, where: where(u), event: 'Rights document acknowledged', detail: l.tenant || '' });
           Object.keys(l.checklist || {}).forEach(function (docId) {
             var cs = l.checklist[docId];
@@ -809,6 +1024,13 @@
     function openEditUnit(unitId) { var u = unitById(unitId); if (!u) return; ui.formPage = { kind: 'edit-unit', id: unitId }; ui.propId = u.propertyId; ui.unitId = unitId; ui.leaseDetailId = null; renderUnits(); window.scrollTo(0,0); }
     function openAddLease(unitId) { var u = unitById(unitId); if (!u) return; ui.formPage = { kind: 'add-lease', unitId: unitId }; ui.propId = u.propertyId; ui.unitId = unitId; ui.leaseDetailId = null; renderUnits(); window.scrollTo(0,0); }
     function openEditLease(leaseId) { var l = leaseById(leaseId); if (!l) return; var u = unitById(l.unitId); ui.formPage = { kind: 'edit-lease', id: leaseId }; ui.unitId = l.unitId; if (u) ui.propId = u.propertyId; ui.leaseDetailId = leaseId; renderUnits(); window.scrollTo(0,0); }
+    function openAddAdjustment(unitId) { var u = unitById(unitId); if (!u) return; ui.formPage = { kind: 'add-adjustment', unitId: unitId }; ui.propId = u.propertyId; ui.unitId = unitId; ui.leaseDetailId = null; renderUnits(); window.scrollTo(0,0); }
+    function openAddRentIncrease(leaseId) { var l = leaseById(leaseId); if (!l) return; var u = unitById(l.unitId); ui.formPage = { kind: 'add-rent-increase', leaseId: leaseId }; ui.unitId = l.unitId; if (u) ui.propId = u.propertyId; ui.leaseDetailId = leaseId; renderUnits(); window.scrollTo(0,0); }
+    function openEditRentIncrease(leaseId, adjId) { var l = leaseById(leaseId); if (!l) return; var u = unitById(l.unitId); ui.formPage = { kind: 'edit-rent-increase', leaseId: leaseId, adjId: adjId }; ui.unitId = l.unitId; if (u) ui.propId = u.propertyId; ui.leaseDetailId = leaseId; renderUnits(); window.scrollTo(0,0); }
+    function rentAdjById(l, adjId) {
+      if (!l || !Array.isArray(l.rentAdjustments)) return null;
+      return l.rentAdjustments.filter(function (a) { return a && a.id === adjId; })[0] || null;
+    }
     function closeFormPage() { ui.formPage = null; ui.editLeaseId = null; ui.leaseFormOpen = false; ui.editPropId = null; ui.editUnitId = null; }
 
     /* ================= Rent Roll (home spreadsheet) ================= */
@@ -817,7 +1039,7 @@
       var rows = state.units.map(function (u) {
         var p = propById(u.propertyId);
         var l = leaseOnDate(u.id, d);
-        return { unit: u, propName: p ? p.name : '', label: u.label, tenant: l ? (l.tenant || 'Tenant not recorded') : '', lease: l, rent: l ? num(l.rent) : null, status: leaseStatusFor(u, d), banked: currentBanked(u), nextInc: nextIncreaseDate(u) };
+        return { unit: u, propName: p ? p.name : '', label: u.label, tenant: l ? (l.tenant || 'Tenant not recorded') : '', lease: l, rent: l ? rentOnDate(u.id, d) : null, status: leaseStatusFor(u, d), banked: currentBanked(u), nextInc: nextIncreaseDate(u) };
       });
       var key = ui.sortRR.key, dir = ui.sortRR.dir;
       rows.sort(function (a, b) {
@@ -858,7 +1080,7 @@
               '<td class="sub">' + (r.nextInc ? fmtDate(r.nextInc) : '—') + '</td></tr>';
           }).join('') +
           '</tbody><tfoot><tr class="totals"><td colspan="3">Totals — ' + rows.length + ' unit' + (rows.length === 1 ? '' : 's') + '</td><td class="r num">' + money(totRent) + '</td><td></td><td class="r num">' + money(totBanked) + '</td><td></td></tr></tfoot></table></div>' +
-          '<p class="sub" style="margin:.5rem 0 0">Banked balance is the latest balance on file for each unit — banked rent does not expire. Next increase is 12 months after the last increase effective date on file, or after the current lease start when no increase is recorded.</p>';
+          '<p class="sub" style="margin:.5rem 0 0">Banked balance is computed from each unit\u2019s lease history (see the unit\u2019s banked rent ledger) — banked rent does not expire. Next increase is 12 months after the last increase effective date on file, or after the current lease start when no increase is recorded.</p>';
       }
       return h + '</div>';
     }
@@ -965,9 +1187,9 @@
         var aipPctVal = aipFor(yr);
         var aipAmt = (l && num(l.rent) != null && aipPctVal != null) ? Math.round(num(l.rent) * aipPctVal) / 100 : null;
         var earned = 0, used = 0, anyB = false, ending = null;
-        leasesForUnit(u.id).forEach(function (x) {
-          if (leaseYear(x) === yr) { if (num(x.bankedEarned) != null) { earned += num(x.bankedEarned); anyB = true; } if (num(x.bankedUsed) != null) { used += num(x.bankedUsed); anyB = true; } }
-          if (x.startDate && x.startDate <= yr + '-12-31') { var be = bankedEnd(x); if (be != null) ending = be; }
+        computeBanked(u.id).rows.forEach(function (r) {
+          if (r.date && r.date.slice(0, 4) === String(yr)) { if (r.earned != null) { earned += r.earned; anyB = true; } if (r.used != null) { used += r.used; anyB = true; } }
+          if (r.date && r.date <= yr + '-12-31') ending = r.balance;
         });
         var reg = regFor(u.id, yr);
         if (rc != null) tot.rent += rc; if (aipAmt != null) tot.aip += aipAmt; tot.earned += earned; tot.used += used; if (reg && reg.filed) tot.fees += (num(reg.fee) != null ? num(reg.fee) : 55);
@@ -982,7 +1204,7 @@
       if (!state.units.length) h += '<div class="empty" style="margin-top:.8rem"><p>No units yet.</p></div>';
       else h += '<div class="tablewrap" style="margin-top:.7rem"><table class="ledger zebra"><thead><tr><th>Unit</th><th class="r">Rent charged</th><th class="r">AIP allowed</th><th class="r">Banked earned</th><th class="r">Banked used</th><th class="r">Banked ending</th><th>Registration</th></tr></thead><tbody>' + rowsHtml + '</tbody>' +
         '<tfoot><tr class="totals"><td>Totals</td><td class="r num">' + money(tot.rent) + '</td><td class="r num">' + money(tot.aip) + '</td><td class="r num">' + money(tot.earned) + '</td><td class="r num">' + money(tot.used) + '</td><td></td><td class="num">Fees ' + money(tot.fees) + '</td></tr></tfoot></table></div>' +
-        '<p class="sub" style="margin:.5rem 0 0">AIP allowed is the dollar AIP component on the rent of the lease in effect for the year (AIP ' + pct(aipFor(yr)) + '). Banked earned / used are the figures recorded on leases starting in ' + yr + '; banked ending is the balance at year-end. Per-unit detail lives under Properties → unit → Registration history.</p>';
+        '<p class="sub" style="margin:.5rem 0 0">AIP allowed is the dollar AIP component on the rent of the lease in effect for the year (AIP ' + pct(aipFor(yr)) + '). Banked earned / used are computed from the lease history for ' + yr + ' — rent changes measured against their allowance, year-end accruals for years with no increase, and any manual adjustment lines (see each unit\u2019s banked rent ledger); banked ending is the computed balance at year-end. Per-unit detail lives under Properties → unit → Registration history.</p>';
       h += '</div>';
       var evs = journalEvents();
       var f = ui.journalFilter || 'all';
@@ -1219,6 +1441,7 @@
         '<div><label>Kitchen</label><select name="kitchen"><option value="">Not recorded</option><option>Full kitchen</option><option>Kitchenette</option><option>Shared kitchen</option><option>None</option></select></div>' +
         '<div><label>Base Rent ($/mo) <span class="hint">— rent on June 1, 2020 (§6-233)</span></label><input name="baseRent" type="number" min="0" step="0.01"></div>' +
         '<div><label>Base Rent basis</label><select name="baseBasis"><option value="">Not recorded</option><option>June 1, 2020 rent</option><option>First rent — new unit</option><option>Banked Rent on re-entry</option><option>Rent Board determination</option></select></div>' +
+        '<div><label>Banked rent carried in ($) <span class="hint">— banked balance from before your earliest lease on file; everything after that is computed automatically</span></label><input name="bankedCarriedIn" type="number" step="0.01"></div>' +
         '<div><label>Coverage</label><select name="exempt">' + exemptOptions('') + '</select></div>' +
         '</div><div class="form-actions"><button class="btn primary" type="submit">Add unit</button><button class="btn" type="button" data-form-cancel>Cancel</button></div></form>';
     }
@@ -1230,6 +1453,7 @@
         '<div><label>Kitchen</label><select name="kitchen">' + ['', 'Full kitchen', 'Kitchenette', 'Shared kitchen', 'None'].map(function (k) { return '<option value="' + k + '"' + (u.kitchen === k ? ' selected' : '') + '>' + (k || 'Not recorded') + '</option>'; }).join('') + '</select></div>' +
         '<div><label>Base Rent ($/mo)</label><input name="baseRent" type="number" min="0" step="0.01" value="' + esc(u.baseRent) + '"></div>' +
         '<div><label>Base Rent basis</label><select name="baseBasis">' + ['', 'June 1, 2020 rent', 'First rent — new unit', 'Banked Rent on re-entry', 'Rent Board determination'].map(function (k) { return '<option value="' + k + '"' + (u.baseBasis === k ? ' selected' : '') + '>' + (k || 'Not recorded') + '</option>'; }).join('') + '</select></div>' +
+        '<div><label>Banked rent carried in ($) <span class="hint">— banked balance from before your earliest lease on file; everything after that is computed automatically</span></label><input name="bankedCarriedIn" type="number" step="0.01" value="' + esc(u.bankedCarriedIn == null ? '' : u.bankedCarriedIn) + '"></div>' +
         '<div><label>Coverage</label><select name="exempt">' + exemptOptions(u.exempt || '') + '</select></div>' +
         '<div class="span2"><label>Notes</label><input name="notes" value="' + esc(u.notes || '') + '"></div>' +
         '</div><div class="form-actions"><button class="btn primary" type="submit">Save unit</button><button class="btn" type="button" data-form-cancel>Cancel</button></div></form>';
@@ -1296,6 +1520,48 @@
       h += '<div class="card"><h2>Edit lease — ' + fmtDate(l.startDate) + '</h2>' + leaseFormHTML(u, l) + '</div>';
       return h;
     }
+    function addAdjustmentPageHTML(u) {
+      var p = propById(u.propertyId);
+      var trail = [];
+      if (p) trail.push({ attr: 'data-nav-prop', id: p.id, label: p.name });
+      trail.push({ attr: 'data-nav-unit', id: u.id, label: 'Unit ' + u.label });
+      var h = formCrumbsHTML(trail, 'Banked adjustment');
+      h += '<div class="card"><h2>Add a banked rent adjustment — Unit ' + esc(u.label) + '</h2>' +
+        '<p class="sub">Everything else in the banked rent ledger is computed from the lease history. Use a manual line only for what the formula cannot see: a Rent Board fair-return increase, a correction to an earlier figure, or banked rent recognised from records outside the app. A positive amount adds to the balance; a negative amount subtracts. Saving returns you to the unit page, with the ledger recomputed.</p>' +
+        '<form data-banked-adj-form="' + u.id + '"><div class="form-grid">' +
+        '<div><label>Date</label><input name="date" type="date" value="' + todayISO() + '" required></div>' +
+        '<div><label>Amount ($) <span class="hint">— positive adds banked rent, negative removes it</span></label><input name="amount" type="number" step="0.01" required></div>' +
+        '<div class="span2"><label>Note <span class="hint">— why this line exists (shown in the ledger)</span></label><input name="note" placeholder="e.g. Rent Board fair-return increase, order dated …"></div>' +
+        '</div><div class="form-actions"><button class="btn primary" type="submit">Add adjustment</button><button class="btn" type="button" data-form-cancel>Cancel</button></div></form></div>';
+      return h;
+    }
+    /* ---- mid-lease rent increase form page ----
+       How a mid-lease increase is entered: from the lease page's Rent
+       schedule ("+ Add rent increase"), or by editing the dated row
+       there. Saving writes a dated rent adjustment onto the lease —
+       exactly the record the computed banked walk, the rent schedule,
+       rent-on-a-date, and the journal all read. */
+    function rentIncreasePageHTML(l, adj) {
+      var u = unitById(l.unitId); if (!u) return '<div class="empty"><p>This lease\u2019s unit no longer exists.</p></div>';
+      var p = propById(u.propertyId);
+      var isNew = !adj;
+      adj = adj || { id: '', date: '', rent: '', noticeDate: '', note: '' };
+      var trail = [];
+      if (p) trail.push({ attr: 'data-nav-prop', id: p.id, label: p.name });
+      trail.push({ attr: 'data-nav-unit', id: u.id, label: 'Unit ' + u.label });
+      var h = formCrumbsHTML(trail, isNew ? 'Rent increase' : 'Edit rent increase');
+      h += '<div class="card"><h2>' + (isNew ? 'Add a mid-lease rent increase' : 'Edit mid-lease rent increase') + ' — Unit ' + esc(u.label) + '</h2>' +
+        '<p class="sub">Lease of ' + esc(l.tenant || 'Tenant not recorded') + ', ' + fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + ', starting rent <strong class="num">' + money(num(l.rent)) + '/mo</strong>. A mid-lease increase keeps the same tenants, so there is <strong>no 5% new-tenancy component</strong> — the panel below works out what §6-234 allows at the effective date: the AIP for that year on the rent currently in effect, plus banked rent, capped at 10%. Saving returns you to the lease page; the increase appears in the rent schedule, its earned/used effect appears in the unit\u2019s banked rent ledger, and the journal records it — all computed, nothing else to enter.</p>' +
+        '<form data-rent-inc-form="' + l.id + '" data-adj-id="' + esc(adj.id || '') + '" style="margin-top:.9rem"><div class="form-grid">' +
+        '<div><label>Effective date <span class="hint">— the day the new rent takes effect; must fall within this lease</span></label><input name="date" type="date" value="' + esc(adj.date || '') + '" required></div>' +
+        '<div><label>New rent ($/mo)</label><input name="rent" type="number" min="0" step="0.01" value="' + esc(adj.rent == null ? '' : adj.rent) + '" required></div>' +
+        '<div><label>Notice date <span class="hint">— optional; an increase notice must be given at least 90 days before the effective date</span></label><input name="noticeDate" type="date" value="' + esc(adj.noticeDate || '') + '"></div>' +
+        '<div class="span3"><label>Notes <span class="hint">— optional; justification for the increase, shown in the rent schedule and journal</span></label><input name="note" value="' + esc(adj.note || '') + '" placeholder="e.g. Annual AIP increase, notice served with justification"></div>' +
+        '</div>' +
+        '<div id="rentIncCalcPanel" style="margin-top:1rem"></div>' +
+        '<div class="form-actions"><button class="btn primary" type="submit">' + (isNew ? 'Add rent increase' : 'Save rent increase') + '</button><button class="btn" type="button" data-form-cancel>Cancel</button></div></form></div>';
+      return h;
+    }
     function propertiesPageHTML() {
       var cy = new Date().getFullYear();
       var h = '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Properties</h2><p class="sub" style="margin:.25rem 0 0">Select a property to open it, then a unit, then a lease — each level is its own page, with a breadcrumb at the top to walk back up. Figures below are as of today.</p></div><button class="btn primary" type="button" data-add-property>+ Add property</button></div>';
@@ -1326,7 +1592,7 @@
             var pr = propById(un.propertyId);
             var l = leaseOnDate(un.id, ld);
             return '<tr class="clickable" data-goto-unit="' + un.id + '"><td><strong>' + esc((pr ? pr.name + ' · ' : '') + 'Unit ' + un.label) + '</strong></td>' +
-              (l ? '<td>' + esc(l.tenant || 'Tenant not recorded') + '</td><td class="r num">' + money(num(l.rent)) + '/mo</td><td class="sub">' + fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + '</td>'
+              (l ? '<td>' + esc(l.tenant || 'Tenant not recorded') + '</td><td class="r num">' + money(rentOnDate(un.id, ld)) + '/mo</td><td class="sub">' + fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + '</td>'
                   : '<td colspan="3"><span class="pill amber">Vacant / no lease covers this date</span></td>') + '</tr>';
           }).join('') + '</tbody></table></div></div>';
       }
@@ -1355,14 +1621,15 @@
             var cl = leaseOnDate(u.id, todayISO());
             var ll = latestLease(u.id);
             var bk = currentBanked(u);
-            if (cl && num(cl.rent) != null) totRent += num(cl.rent);
+            var show = cl || ll;
+            var showRent = cl ? rentOnDate(u.id, todayISO()) : (show ? rentInEffectForLease(show, show.endDate || todayISO()) : null);
+            if (showRent != null) totRent += showRent;
             if (bk != null) totBanked += bk;
             var st = leaseStatusFor(u, todayISO());
-            var show = cl || ll;
             return '<tr class="clickable" data-goto-unit="' + u.id + '" title="Open unit page"><td><strong>Unit ' + esc(u.label) + '</strong>' + (u.exempt ? '<br><span class="pill blue">Exempt</span>' : '') + '</td>' +
               '<td>' + (cl ? esc(cl.tenant || 'Tenant not recorded') : (ll ? '<span class="muted">Vacant now</span>' : '<span class="muted">—</span>')) + '</td>' +
               '<td class="sub">' + (show ? fmtDate(show.startDate) + ' → ' + (show.endDate ? fmtDate(show.endDate) : 'ongoing') : '—') + '</td>' +
-              '<td class="r num">' + (show ? money(num(show.rent)) : '—') + '</td>' +
+              '<td class="r num">' + (show ? money(showRent) : '—') + '</td>' +
               '<td><span class="pill ' + st.cls + '">' + esc(st.label) + '</span></td>' +
               '<td class="r num">' + money(bk) + '</td>' +
               '<td class="r num">' + leasesForUnit(u.id).length + '</td></tr>';
@@ -1390,16 +1657,17 @@
         '<button class="btn small danger" type="button" data-unit-del="' + u.id + '">Delete unit</button></div>';
       if (cur) {
         var bk = currentBanked(u);
+        var curRent = cl ? rentOnDate(u.id, todayISO()) : rentInEffectForLease(cur, cur.endDate || todayISO());
         h += '<div class="grid c3" style="margin-top:.8rem">' +
-          '<div class="stat"><div class="k">' + (cl ? 'Rent today' : 'Most recent rent') + '</div><div class="v num">' + money(num(cur.rent)) + '</div><div class="n">' + (cl ? esc(cur.tenant || 'Tenant not recorded') + ' · lease to ' + (cur.endDate ? fmtDate(cur.endDate) : 'ongoing') : 'No lease covers today — unit reads as vacant') + '</div></div>' +
-          '<div class="stat"><div class="k">Banked rent balance</div><div class="v num">' + (bk != null ? money(bk) : '—') + '</div><div class="n">From the latest lease with banked figures · does not expire</div></div>' +
-          '<div class="stat"><div class="k">Deposit held</div><div class="v num">' + money(num(cur.deposit)) + '</div><div class="n">Cap: one month\u2019s rent (' + money(num(cur.rent)) + ')</div></div>' +
+          '<div class="stat"><div class="k">' + (cl ? 'Rent today' : 'Most recent rent') + '</div><div class="v num">' + money(curRent) + '</div><div class="n">' + (cl ? esc(cur.tenant || 'Tenant not recorded') + ' · lease to ' + (cur.endDate ? fmtDate(cur.endDate) : 'ongoing') + (leaseRentAdjustments(cur).length && curRent !== num(cur.rent) ? ' · includes mid-lease increase(s) — started at ' + money(num(cur.rent)) + '/mo' : '') : 'No lease covers today — unit reads as vacant') + '</div></div>' +
+          '<div class="stat"><div class="k">Banked rent balance</div><div class="v num">' + (bk != null ? money(bk) : '—') + '</div><div class="n">Computed from the lease history · does not expire</div></div>' +
+          '<div class="stat"><div class="k">Deposit held</div><div class="v num">' + money(num(cur.deposit)) + '</div><div class="n">Cap: one month\u2019s rent (' + money(curRent) + ')</div></div>' +
         '</div>';
-        if (num(cur.deposit) != null && num(cur.rent) != null && num(cur.deposit) > num(cur.rent)) {
-          h += '<div class="alert red" style="margin-top:.8rem"><p><span class="t">Deposit exceeds the statutory cap.</span> Security deposits are capped at one month\u2019s rent — ' + money(num(cur.rent)) + ' at the current lease rent — and no application fee may be charged.</p></div>';
+        if (num(cur.deposit) != null && curRent != null && num(cur.deposit) > curRent) {
+          h += '<div class="alert red" style="margin-top:.8rem"><p><span class="t">Deposit exceeds the statutory cap.</span> Security deposits are capped at one month\u2019s rent — ' + money(curRent) + ' at the rent currently in effect — and no application fee may be charged.</p></div>';
         }
       } else {
-        h += '<div class="empty" style="margin-top:.8rem"><p>No leases for this unit yet. Add the earliest lease you have and work forward — each new lease\u2019s banked beginning pre-fills from the previous lease\u2019s banked end.</p></div>';
+        h += '<div class="empty" style="margin-top:.8rem"><p>No leases for this unit yet. Add the earliest lease you have and work forward — banked rent is computed from the sequence automatically, so there are no banked figures to carry from lease to lease by hand.</p></div>';
       }
       h += '</div>';
 
@@ -1435,17 +1703,23 @@
       }
       h += '</div>';
 
-      /* banked rent ledger */
-      var brows = bankedLedgerRows(u.id);
-      h += '<div class="card"><h3>Banked rent ledger</h3>' +
-        '<p class="sub">The unit\u2019s banked rent as an account statement. Banked rent is allowable increase you did not take — it is kept in dollars, <strong>does not expire</strong>, and must be reported at each annual registration.</p>';
-      if (!brows.length) h += '<div class="empty"><p>No banked figures recorded on any lease yet. Enter banked beginning / earned / used on a lease and the statement builds itself.</p></div>';
+      /* banked rent ledger — fully computed from the lease history */
+      var cbLedger = computeBanked(u.id);
+      var brows = cbLedger.rows;
+      h += '<div class="card"><div class="rowline"><div class="grow"><h3 style="margin:0">Banked rent ledger</h3>' +
+        '<p class="sub" style="margin:.25rem 0 0">The unit\u2019s banked rent as an account statement — <strong>computed automatically</strong> from the lease history; there are no banked figures to type in. At each rent change, the allowance (the AIP for the year of the change, plus 5% of Base Rent when the lease is a turnover) is compared with the increase actually taken: the shortfall is <strong>earned</strong>, any excess <strong>uses</strong> the balance, and an increase beyond the allowance plus the balance — or beyond the 10% cap — is flagged. A calendar year with no rent change banks that year\u2019s AIP at year-end. Banked rent is kept in dollars, <strong>does not expire</strong>, and must be reported at each annual registration.</p></div>' +
+        '<button class="btn primary small" type="button" data-add-adjustment="' + u.id + '">+ Add adjustment</button></div>';
+      if (num(u.bankedCarriedIn) != null) h += '<p class="sub" style="margin:.45rem 0 0">Banked rent carried in: <strong class="num">' + money(num(u.bankedCarriedIn)) + '</strong> — the balance from before the earliest lease on file, and the one banked figure entered by hand (change it on the Edit unit page). Everything after it is computed. Manual adjustment lines — a Rent Board fair-return increase, a correction — are added with the button above and can be deleted from the table.</p>';
+      else h += '<p class="sub" style="margin:.45rem 0 0">No carried-in balance recorded, so the ledger starts from $0 at the earliest lease. If this unit already had banked rent before that lease, set \u201cBanked rent carried in\u201d on the Edit unit page. Manual adjustment lines — a Rent Board fair-return increase, a correction — are added with the button above and can be deleted from the table.</p>';
+      if (!brows.length) h += '<div class="empty" style="margin-top:.6rem"><p>Nothing to compute yet — add leases with rents and dates and the statement builds itself.</p></div>';
       else {
         var totE = 0, totU = 0, ending = null;
         brows.forEach(function (r) { if (r.earned != null) totE += r.earned; if (r.used != null) totU += r.used; if (r.balance != null) ending = r.balance; });
-        h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Date</th><th>Event</th><th class="r">Earned</th><th class="r">Used</th><th class="r">Running balance</th></tr></thead><tbody>' +
+        h += '<div class="tablewrap" style="margin-top:.6rem"><table class="ledger zebra"><thead><tr><th>Date</th><th>Event</th><th class="r">Earned</th><th class="r">Used</th><th class="r">Running balance</th></tr></thead><tbody>' +
           brows.map(function (r) {
-            return '<tr class="clickable" data-goto-lease="' + r.leaseId + '" title="Open lease page"><td class="num" style="white-space:nowrap">' + fmtDate(r.date) + '</td><td>' + esc(r.event) + '</td>' +
+            var warnHtml = r.warn ? '<br><span class="pill red">Over the lawful limit</span> <span style="color:var(--red)">' + esc(r.warn) + '</span>' : '';
+            var delHtml = r.adjId ? ' <button class="btn small danger" type="button" data-adj-del="' + r.adjId + '">Delete line</button>' : '';
+            return '<tr' + (r.leaseId ? ' class="clickable" data-goto-lease="' + r.leaseId + '" title="Open lease page"' : '') + '><td class="num" style="white-space:nowrap">' + fmtDate(r.date) + '</td><td>' + esc(r.event) + warnHtml + delHtml + '</td>' +
               '<td class="r num">' + (r.earned != null ? money(r.earned) : '—') + '</td>' +
               '<td class="r num">' + (r.used != null ? money(r.used) : '—') + '</td>' +
               '<td class="r num"><strong>' + money(r.balance) + '</strong></td></tr>';
@@ -1518,11 +1792,13 @@
       var p = propById(u.propertyId);
       var t = turnoverForLease(u.id, l);
       var be = bankedEnd(l);
+      var cbLease = computeBanked(u.id);
+      var pl = cbLease.perLease[l.id] || null;
       var coversToday = leaseCovers(l, todayISO());
       var incParts = [];
       if (num(l.incAip)) incParts.push('AIP ' + money(num(l.incAip)));
       if (num(l.incNewTenancy)) incParts.push('new tenancy ' + money(num(l.incNewTenancy)));
-      if (num(l.incBanked)) incParts.push('banked used ' + money(num(l.incBanked)));
+      if (pl && pl.used) incParts.push('banked used ' + money(pl.used) + ' (computed)');
       var overlap = leasesForUnit(u.id).some(function (o) { return o.id !== l.id && o.startDate && l.startDate && o.startDate <= (l.endDate || '9999-12-31') && l.startDate <= (o.endDate || '9999-12-31'); });
       var h = crumbsHTML('lease', p, u, l);
       h += '<div class="card"><div class="prop-head"><div class="grow">' +
@@ -1537,37 +1813,65 @@
         '<button class="btn small" type="button" data-edit-lease-page="' + l.id + '">Edit lease</button>' +
         '<button class="btn small danger" type="button" data-lease-del="' + l.id + '">Delete lease</button></div>' +
         (overlap ? '<div class="alert amber" style="margin-top:.6rem"><p><span class="t">Overlapping leases.</span> This lease\u2019s dates overlap another lease for this unit — rent-on-a-date uses the later-starting lease. Fix the dates if that\u2019s not intended.</p></div>' : '') +
+        (pl && pl.warn ? '<div class="alert red" style="margin-top:.6rem"><p><span class="t">This lease\u2019s rent increase is over the lawful limit:</span> ' + esc(pl.warn) + '. The allowance at this lease was ' + money(pl.allowance) + ' (AIP ' + money(pl.aipAmt) + (pl.ntAmt ? ' + new tenancy ' + money(pl.ntAmt) : '') + ') plus the banked balance then available. See the unit\u2019s banked rent ledger for the full computation.</p></div>' : '') +
         '<table class="terms" style="margin-top:.7rem"><tbody>' +
         termRow('Tenant', esc(l.tenant || 'Tenant not recorded')) +
         termRow('Lease dates', fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing (no end date)')) +
         termRow('Term', esc(leaseDurationLabel(l))) +
-        termRow('Rent', '<span class="num">' + money(num(l.rent)) + '/mo</span>') +
+        termRow('Rent', '<span class="num">' + money(num(l.rent)) + '/mo</span> at lease start' + (leaseRentAdjustments(l).length ? ' · <span class="num">' + money(rentInEffectForLease(l, l.endDate || todayISO())) + '/mo</span> in effect ' + (l.endDate && l.endDate < todayISO() ? 'at lease end' : 'now') + ' after mid-lease increase(s) — see the rent schedule below' : '')) +
         termRow('Security deposit held', '<span class="num">' + money(num(l.deposit)) + '</span>' + (num(l.deposit) != null && num(l.rent) != null ? ' <span class="sub">(cap: one month\u2019s rent — ' + money(num(l.rent)) + ')</span>' : '')) +
         termRow('Turnover', esc(t.label) + '<br><span class="sub">' + esc(t.reason) + '</span>') +
         termRow('Increase at this lease', incParts.length ? incParts.join(' + ') : '—') +
-        termRow('Banked rent', 'Beginning <span class="num">' + money(num(l.bankedBegin)) + '</span> · earned <span class="num">' + money(num(l.bankedEarned)) + '</span> · used <span class="num">' + money(num(l.bankedUsed)) + '</span> · <strong>ending <span class="num">' + money(be) + '</span></strong>') +
+        termRow('Banked rent (computed)', pl ? 'Rent change at this lease: allowance <span class="num">' + money(pl.allowance) + '</span> (AIP <span class="num">' + money(pl.aipAmt) + '</span>' + (pl.ntAmt ? ' + new tenancy <span class="num">' + money(pl.ntAmt) + '</span>' : '') + ') · earned <span class="num">' + money(pl.earned) + '</span> · used <span class="num">' + money(pl.used) + '</span> · <strong>balance after: <span class="num">' + money(be) + '</span></strong>' : 'No rent change at this lease · <strong>banked balance in effect: <span class="num">' + money(be) + '</span></strong>') +
         termRow('Increase notice → effective', (l.noticeDate ? fmtDate(l.noticeDate) : '—') + ' → ' + (l.effectiveDate ? fmtDate(l.effectiveDate) : '—')) +
         termRow('Rights acknowledgement', l.rightsAck ? 'On file' + (l.rightsAckDate ? ' · ' + fmtDate(l.rightsAckDate) : '') + ' <span class="sub">(keep the signed copy 3 years)</span>' : 'Not on file') +
         (l.notes ? termRow('Notes', esc(l.notes)) : '') +
         '</tbody></table>' +
         '</div>';
-      /* rent schedule for the unit */
+      /* rent schedule for the unit — lease starts and dated mid-lease
+         adjustments as one chronological stream of steps */
       var sched = leasesForUnit(u.id);
-      h += '<div class="card"><h3>Rent schedule — Unit ' + esc(u.label) + '</h3>' +
-        '<p class="sub">Each lease is a step in this unit\u2019s rent history: the rent set when it began, and the change from the lease before it. Dated mid-lease adjustments belong on the lease where the increase took effect.</p>' +
-        '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>From</th><th>Tenant</th><th class="r">Rent /mo</th><th class="r">Change</th><th>Increase recorded</th></tr></thead><tbody>' +
-        sched.map(function (x, i) {
-          var prevRent = i > 0 ? num(sched[i - 1].rent) : null;
-          var chg = (prevRent != null && num(x.rent) != null) ? num(x.rent) - prevRent : null;
+      var schedRows = [];
+      sched.forEach(function (x) {
+        schedRows.push({ date: x.startDate, lease: x, rent: num(x.rent), isAdj: false, adjId: '' });
+        leaseRentAdjustments(x).forEach(function (a) { schedRows.push({ date: a.date, lease: x, rent: a.rent, isAdj: true, note: a.note, adjId: a.id, noticeDate: a.noticeDate }); });
+      });
+      schedRows.sort(function (a, b) { return (a.date || '') < (b.date || '') ? -1 : ((a.date || '') > (b.date || '') ? 1 : 0); });
+      h += '<div class="card"><div class="rowline"><div class="grow"><h3 style="margin:0">Rent schedule — Unit ' + esc(u.label) + '</h3>' +
+        '<p class="sub" style="margin:.25rem 0 0">Each step in this unit\u2019s rent history in date order: the rent set when a lease began, and any dated mid-lease increase under that lease — each measured against the rent in effect just before it, exactly as the banked rent ledger computes it. To record a rent change that takes effect during <em>this</em> lease (same tenants, no new lease), use “+ Add rent increase” — it opens a short form with the allowed-increase calculation for the date you pick.</p></div>' +
+        '<button class="btn primary small" type="button" data-add-rent-inc="' + l.id + '">+ Add rent increase</button></div>' +
+        '<div class="tablewrap" style="margin-top:.6rem"><table class="ledger zebra"><thead><tr><th>From</th><th>Tenant</th><th class="r">Rent /mo</th><th class="r">Change</th><th>Increase recorded</th><th></th></tr></thead><tbody>' +
+        schedRows.map(function (sr, i) {
+          var x = sr.lease;
+          var prevRent = i > 0 ? schedRows[i - 1].rent : null;
+          var chg = (prevRent != null && sr.rent != null) ? round2(sr.rent - prevRent) : null;
+          var chgPct = (chg != null && prevRent) ? Math.round(chg / prevRent * 10000) / 100 : null;
           var parts = [];
-          if (num(x.incAip)) parts.push('AIP ' + money(num(x.incAip)));
-          if (num(x.incNewTenancy)) parts.push('new tenancy ' + money(num(x.incNewTenancy)));
-          if (num(x.incBanked)) parts.push('banked ' + money(num(x.incBanked)));
-          return '<tr' + (x.id === l.id ? ' style="background:var(--brand-soft)"' : ' class="clickable" data-goto-lease="' + x.id + '"') + '><td class="num" style="white-space:nowrap">' + fmtDate(x.startDate) + (x.id === l.id ? ' <span class="pill green">This lease</span>' : '') + '</td>' +
+          if (!sr.isAdj) {
+            if (num(x.incAip)) parts.push('AIP ' + money(num(x.incAip)));
+            if (num(x.incNewTenancy)) parts.push('new tenancy ' + money(num(x.incNewTenancy)));
+            var xp = cbLease.perLease[x.id];
+            if (xp && xp.used) parts.push('banked used ' + money(xp.used) + ' (computed, all changes on this lease)');
+            if (xp && xp.earned) parts.push('banked earned ' + money(xp.earned) + ' (computed, all changes on this lease)');
+          } else {
+            var browS = null;
+            cbLease.rows.forEach(function (r) { if (r.kind === 'change' && r.isAdjustment && r.leaseId === x.id && r.date === sr.date) browS = r; });
+            parts.push('Mid-lease increase' + (sr.noticeDate ? ' · notice ' + fmtDate(sr.noticeDate) : '') + (sr.note ? ' — ' + sr.note : ''));
+            if (browS && browS.used) parts.push('banked used ' + money(browS.used) + ' (computed)');
+            if (browS && browS.earned) parts.push('banked earned ' + money(browS.earned) + ' (computed)');
+            if (browS && browS.warn) parts.push('OVER LIMIT: ' + browS.warn);
+          }
+          var isThis = x.id === l.id;
+          var rentCell = sr.isAdj && prevRent != null ? money(prevRent) + ' → <strong>' + money(sr.rent) + '</strong>' : money(sr.rent);
+          var actions = sr.isAdj && sr.adjId
+            ? '<button class="btn small" type="button" data-edit-rent-inc="' + x.id + ':' + sr.adjId + '">Edit</button> <button class="btn small danger" type="button" data-rent-inc-del="' + x.id + ':' + sr.adjId + '">Delete</button>'
+            : (sr.isAdj ? '<span class="muted">—</span>' : '');
+          return '<tr' + (isThis ? ' style="background:var(--brand-soft)"' : ' class="clickable" data-goto-lease="' + x.id + '"') + '><td class="num" style="white-space:nowrap">' + fmtDate(sr.date) + (isThis && !sr.isAdj ? ' <span class="pill green">This lease</span>' : '') + (sr.isAdj ? ' <span class="pill">Mid-lease increase</span>' : '') + '</td>' +
             '<td>' + esc(x.tenant || 'Tenant not recorded') + '</td>' +
-            '<td class="r num">' + money(num(x.rent)) + '</td>' +
-            '<td class="r num">' + (chg == null ? '—' : (chg > 0 ? '+' + money(chg) : money(chg))) + '</td>' +
-            '<td class="sub">' + (parts.length ? parts.join(' + ') : '—') + '</td></tr>';
+            '<td class="r num">' + rentCell + '</td>' +
+            '<td class="r num">' + (chg == null ? '—' : (chg > 0 ? '+' + money(chg) : money(chg)) + (chgPct != null ? '<br><span class="sub">' + (chgPct > 0 ? '+' : '') + chgPct + '%</span>' : '')) + '</td>' +
+            '<td class="sub">' + (parts.length ? parts.join(' · ') : '—') + '</td>' +
+            '<td style="white-space:nowrap">' + actions + '</td></tr>';
         }).join('') + '</tbody></table></div></div>';
       /* document checklist as a table */
       h += '<div class="card"><h3>Document checklist — this lease signing' + (leaseYear(l) ? ' · ' + leaseYear(l) : '') + '</h3>' + leaseChecklistTableHTML(u, l) + '</div>';
@@ -1601,6 +1905,9 @@
       $$('[data-add-unit-page]', el).forEach(function (b) { b.addEventListener('click', function () { openAddUnit(b.getAttribute('data-add-unit-page')); }); });
       $$('[data-edit-unit-page]', el).forEach(function (b) { b.addEventListener('click', function () { openEditUnit(b.getAttribute('data-edit-unit-page')); }); });
       $$('[data-add-lease-page]', el).forEach(function (b) { b.addEventListener('click', function () { openAddLease(b.getAttribute('data-add-lease-page')); }); });
+      $$('[data-add-adjustment]', el).forEach(function (b) { b.addEventListener('click', function () { openAddAdjustment(b.getAttribute('data-add-adjustment')); }); });
+      $$('[data-add-rent-inc]', el).forEach(function (b) { b.addEventListener('click', function () { openAddRentIncrease(b.getAttribute('data-add-rent-inc')); }); });
+      $$('[data-edit-rent-inc]', el).forEach(function (b) { b.addEventListener('click', function () { var parts = b.getAttribute('data-edit-rent-inc').split(':'); openEditRentIncrease(parts[0], parts.slice(1).join(':')); }); });
       $$('[data-edit-lease-page]', el).forEach(function (b) { b.addEventListener('click', function () { openEditLease(b.getAttribute('data-edit-lease-page')); }); });
       $$('[data-form-cancel]', el).forEach(function (b) { b.addEventListener('click', function () { closeFormPage(); renderUnits(); }); });
     }
@@ -1626,6 +1933,9 @@
         else if (fp.kind === 'edit-unit' && unitById(fp.id)) h = editUnitPageHTML(unitById(fp.id));
         else if (fp.kind === 'add-lease' && unitById(fp.unitId)) h = addLeasePageHTML(unitById(fp.unitId));
         else if (fp.kind === 'edit-lease' && leaseById(fp.id)) h = editLeasePageHTML(leaseById(fp.id));
+        else if (fp.kind === 'add-adjustment' && unitById(fp.unitId)) h = addAdjustmentPageHTML(unitById(fp.unitId));
+        else if (fp.kind === 'add-rent-increase' && leaseById(fp.leaseId)) h = rentIncreasePageHTML(leaseById(fp.leaseId), null);
+        else if (fp.kind === 'edit-rent-increase' && leaseById(fp.leaseId) && rentAdjById(leaseById(fp.leaseId), fp.adjId)) h = rentIncreasePageHTML(leaseById(fp.leaseId), rentAdjById(leaseById(fp.leaseId), fp.adjId));
         else { ui.formPage = null; h = propertiesPageHTML(); }
       }
       else if (ui.leaseDetailId) h = leasePageHTML(leaseById(ui.leaseDetailId));
@@ -1875,11 +2185,10 @@
 
     function leaseFormHTML(u, l) {
       var isNew = !l;
-      l = l || { tenant: '', startDate: '', endDate: '', rent: '', incAip: '', incNewTenancy: '', incBanked: '', bankedBegin: '', bankedEarned: '', bankedUsed: '', noticeDate: '', effectiveDate: '', deposit: '', rightsAck: false, rightsAckDate: '', notes: '', checklist: {} };
+      l = l || { tenant: '', startDate: '', endDate: '', rent: '', incAip: '', incNewTenancy: '', noticeDate: '', effectiveDate: '', deposit: '', rightsAck: false, rightsAckDate: '', notes: '', checklist: {} };
       if (isNew) {
         var prev = latestLease(u.id);
         if (prev) {
-          var be = bankedEnd(prev); if (be != null) l.bankedBegin = be;
           if (prev.endDate) l.startDate = addDays(prev.endDate, 1);
           l.tenant = prev.tenant || '';
         }
@@ -1889,26 +2198,185 @@
       }
       return '<form data-lease-form="' + u.id + '" data-lease-id="' + (isNew ? '' : l.id) + '" style="margin-top:.9rem;border-top:1px solid var(--line);padding-top:.9rem">' +
         '<h3>' + (isNew ? 'Add a lease' : 'Edit lease') + '</h3>' +
-        '<p class="sub">Turnover, renewal, and vacancy are inferred from the tenant name and dates compared with the neighbouring leases — there is nothing to set by hand. There is no year field either: anywhere a year is needed for this lease (the annual view, the AIP that applies, the year on its document checklist) it is taken from the lease start date. Leave the end date blank while the tenancy is ongoing.</p><div class="form-grid">' +
+        '<p class="sub">Turnover, renewal, and vacancy are inferred from the tenant name and dates compared with the neighbouring leases — there is nothing to set by hand. There is no year field either: anywhere a year is needed for this lease (the annual view, the AIP that applies, the year on its document checklist) it is taken from the lease start date. Leave the end date blank while the tenancy is ongoing. <strong>Banked rent needs no entries here</strong> — earned and used amounts are computed automatically from the rents and dates across the unit\u2019s leases; the panel below shows the maximum lawful starting rent for this lease as you type.</p><div class="form-grid">' +
         f('Tenant name(s)', 'tenant', 'text', l.tenant) +
         f('Lease start date', 'startDate', 'date', l.startDate) +
         f('Lease end date', 'endDate', 'date', l.endDate, '— blank = ongoing') +
         f('Rent ($/mo)', 'rent', 'number', l.rent) +
         f('Security deposit held ($)', 'deposit', 'number', l.deposit, '— cap: 1 month\u2019s rent') +
         f('Rights-doc acknowledgement date', 'rightsAckDate', 'date', l.rightsAckDate, '— keep signed copy 3 years') +
-        f('Increase: AIP portion ($)', 'incAip', 'number', l.incAip, '— increase taking effect with this lease') +
-        f('Increase: new-tenancy 5% ($)', 'incNewTenancy', 'number', l.incNewTenancy) +
-        f('Increase: from banked rent ($)', 'incBanked', 'number', l.incBanked) +
-        f('Banked rent — beginning ($)', 'bankedBegin', 'number', l.bankedBegin) +
-        f('Banked rent — earned ($)', 'bankedEarned', 'number', l.bankedEarned, '— allowable increase not taken') +
-        f('Banked rent — used ($)', 'bankedUsed', 'number', l.bankedUsed) +
+        f('Increase: AIP portion ($)', 'incAip', 'number', l.incAip, '— recorded justification; the panel below computes the allowance') +
+        f('Increase: new-tenancy 5% ($)', 'incNewTenancy', 'number', l.incNewTenancy, '— recorded justification') +
         f('Increase notice date', 'noticeDate', 'date', l.noticeDate, '— ≥90 days before effective') +
         f('Increase effective date', 'effectiveDate', 'date', l.effectiveDate) +
         '<div class="span3"><label>Notes <span class="hint">— justification for the increase, notice details, anything a registration or an appeal would need</span></label><textarea name="notes">' + esc(l.notes || '') + '</textarea></div>' +
         '</div>' +
+        '<div id="leaseCalcPanel" style="margin-top:1rem"></div>' +
         '<label class="check"><input type="checkbox" name="rightsAck"' + (l.rightsAck ? ' checked' : '') + '><span>Signed Rental Housing Rights acknowledgement on file for this lease</span></label>' +
         '<div class="form-actions"><button class="btn primary" type="submit">' + (isNew ? 'Add lease' : 'Save lease') + '</button>' +
         '<button class="btn" type="button" data-lease-cancel>Cancel</button></div></form>';
+    }
+
+    /* ---- Feature B: allowed-increase panel on the lease form ----
+       Live-computes, from the form's current tenant / start date / rent,
+       what §6-234 allows this lease's starting rent to be: previous rent
+       (the lease in effect before this one, or the unit's latest lease),
+       the AIP for the start year (labelled as an estimate when that year
+       is not yet published), +5% of Base Rent when the tenant name shows
+       a turnover, the banked balance available at the start date (from
+       the computed banked model), the 10% cap, and the maximum lawful
+       starting rent — plus what the typed rent would earn or use. */
+    function leaseIncreaseCalc(u, tenantName, startDate, proposedRent, excludeLeaseId) {
+      var ls = leasesForUnit(u.id).filter(function (x) { return x.id !== excludeLeaseId; });
+      var prev = null;
+      if (startDate) {
+        var cand = ls.filter(function (x) { return x.startDate && x.startDate < startDate; });
+        if (cand.length) prev = cand[cand.length - 1];
+      }
+      if (!prev && !startDate && ls.length) prev = ls[ls.length - 1];
+      if (!prev) return { noPrev: true };
+      /* Previous rent is the rent in effect just before this lease
+         starts — including any dated mid-lease adjustments under the
+         previous lease, not just that lease's starting rent. */
+      var prevRent = rentInEffectForLease(prev, startDate ? addDays(startDate, -1) : (prev.endDate || prev.startDate));
+      if (prevRent == null) return { noPrev: true, prev: prev };
+      var yr = startDate ? Number(startDate.slice(0, 4)) : null;
+      var ai = yr != null ? aipInfo(yr) : { pct: null, estimated: false };
+      var base = num(u.baseRent);
+      var tKnown = !!(normTenant(tenantName) && normTenant(prev.tenant));
+      var isTurn = tKnown && normTenant(tenantName) !== normTenant(prev.tenant);
+      var aipAmt = ai.pct == null ? 0 : round2(prevRent * ai.pct / 100);
+      var ntAmt = (isTurn && base != null) ? round2(base * 0.05) : 0;
+      var allowance = round2(aipAmt + ntAmt);
+      var bankedAvail = round2(startDate ? computeBanked(u.id, startDate).balance : computeBanked(u.id).balance);
+      var cap = round2(prevRent * 0.10);
+      var maxTake = round2(Math.min(round2(allowance + bankedAvail), cap));
+      var res = { prev: prev, prevRent: prevRent, year: yr, aipPct: ai.pct, aipEstimated: ai.estimated, base: base, tKnown: tKnown, isTurn: isTurn, aipAmt: aipAmt, ntAmt: ntAmt, allowance: allowance, bankedAvail: bankedAvail, cap: cap, maxTake: maxTake, maxRent: round2(prevRent + maxTake) };
+      var prop = num(proposedRent);
+      if (prop != null) {
+        var inc = round2(prop - prevRent);
+        res.proposed = prop; res.inc = inc;
+        res.incPct = prevRent ? Math.round(inc / prevRent * 10000) / 100 : null;
+        if (inc > allowance) { res.used = round2(Math.min(bankedAvail, inc - allowance)); res.earned = 0; }
+        else { res.earned = round2(allowance - Math.max(inc, 0)); res.used = 0; }
+        res.over = round2(inc - maxTake);
+        res.overCap = round2(inc - cap);
+      }
+      return res;
+    }
+    function paintLeasePanel(form) {
+      var panel = $('#leaseCalcPanel', form); if (!panel) return;
+      var u = unitById(form.getAttribute('data-lease-form')); if (!u) { panel.innerHTML = ''; return; }
+      var excludeId = form.getAttribute('data-lease-id') || '';
+      var r = leaseIncreaseCalc(u, form.tenant.value, form.startDate.value, form.rent.value, excludeId);
+      var h = '<div class="result-box"><div class="rowline"><h3 style="margin:0;font-size:1rem">Allowed increase for this lease — automatic</h3><span class="pill blue">§6-234</span></div>';
+      if (r.noPrev) {
+        h += '<p class="sub" style="margin:.45rem 0 0">No earlier lease on file for this unit, so there is no previous rent to measure an increase against — the starting rent of a first tenancy is set against the unit\u2019s Base Rent (' + money(num(u.baseRent)) + '/mo) and the banked balance carried in (' + money(num(u.bankedCarriedIn)) + '). Once this lease is saved, the next lease\u2019s panel will compute its maximum from this one. Banked rent earned and used is computed automatically — nothing to enter.</p>';
+        panel.innerHTML = h + '</div>';
+        return;
+      }
+      h += '<p class="sub" style="margin:.35rem 0 .2rem">Previous lease: ' + esc(r.prev.tenant || 'Tenant not recorded') + ' at <strong class="num">' + money(r.prevRent) + '/mo</strong>' +
+        (r.tKnown ? (r.isTurn ? ' · <strong>Turnover detected</strong> — the tenant name differs from the previous lease, so the 5% new-tenancy component applies.' : ' · Same tenant as the previous lease — renewal, so no new-tenancy component.') : ' · Type the tenant name to detect turnover against the previous lease.') +
+        (form.startDate.value ? '' : ' Enter the lease start date to pin down the AIP year and the banked balance at that date.') + '</p>' +
+        '<div class="sub">Maximum lawful starting rent</div><div class="big num">' + money(r.maxRent) + '<span style="font-size:1rem;font-weight:600">/mo</span></div>' +
+        '<div class="calc-line"><span>AIP ' + (r.aipPct == null ? '—' : r.aipPct + '%') + ' of previous rent (' + (r.year == null ? 'year?' : r.year) + ')' + (r.aipEstimated ? ' — <strong>estimate — AIP for ' + r.year + ' not yet published</strong>, using the most recent published AIP' : '') + '</span><span class="amt">' + money(r.aipAmt) + '</span></div>' +
+        '<div class="calc-line"><span>New tenancy — 5% of Base Rent ' + money(r.base) + '</span><span class="amt">' + money(r.ntAmt) + '</span></div>' +
+        '<div class="calc-line"><span>Total allowance (AIP + new tenancy)</span><span class="amt">' + money(r.allowance) + '</span></div>' +
+        '<div class="calc-line"><span>Banked rent available' + (form.startDate.value ? ' at the start date' : '') + '</span><span class="amt">' + money(r.bankedAvail) + '</span></div>' +
+        '<div class="calc-line"><span>10% cap (of previous rent)</span><span class="amt">' + money(r.cap) + '</span></div>' +
+        '<div class="calc-line"><span><strong>May take now</strong> (allowance + banked, capped)</span><span class="amt"><strong>' + money(r.maxTake) + '</strong></span></div>';
+      if (r.proposed != null) {
+        h += '<div class="calc-line"><span>Rent typed above: ' + money(r.proposed) + '/mo — increase of ' + money(r.inc) + ' (' + (r.incPct == null ? '—' : r.incPct + '%') + ')</span><span class="amt"></span></div>';
+        if (r.over > 0.005) h += '<div class="alert red" style="margin-top:.6rem"><p><span class="t">Over the lawful maximum.</span> This starting rent is ' + money(r.over) + ' above the maximum lawful starting rent of ' + money(r.maxRent) + '/mo' + (r.overCap > 0.005 ? ', and the increase also exceeds the 10% cap by ' + money(r.overCap) : '') + '. Saving is not blocked, but the lease and the banked ledger will flag it.</p></div>';
+        else if (r.inc < 0) h += '<div class="alert blue" style="margin-top:.6rem"><p>This is a rent <strong>decrease</strong> of ' + money(-r.inc) + ' — always permitted. The untaken allowance of ' + money(r.earned) + ' banks automatically.</p></div>';
+        else h += '<div class="alert green" style="margin-top:.6rem"><p><span class="t">Within the limit.</span> ' + (r.used > 0 ? 'It uses <strong>' + money(r.used) + '</strong> of banked rent, leaving ' + money(round2(r.bankedAvail - r.used)) + ' banked.' : 'It uses no banked rent.') + (r.earned > 0 ? ' Coming in under the allowance banks <strong>' + money(r.earned) + '</strong> of new banked rent automatically.' : '') + '</p></div>';
+      } else {
+        h += '<p class="sub" style="margin:.5rem 0 0">Type the starting rent in the Rent field above and this panel shows the increase, any banked rent it would use or earn, and an over-limit warning if it passes the maximum.</p>';
+      }
+      panel.innerHTML = h + '</div>';
+    }
+
+    /* ---- Feature B (mid-lease): allowed-increase panel on the rent
+       increase form. Same §6-234 math as the lease form's panel, but
+       for an increase taking effect mid-lease: the AIP for the year of
+       the effective date × the rent in effect just before that date
+       (lease starts and earlier adjustments, excluding the increase
+       being edited), plus the banked balance available at that date,
+       capped at 10%. NO 5% new-tenancy component — the tenants are
+       unchanged mid-lease. Unpublished AIP years use the most recent
+       published AIP and are labelled as estimates. */
+    function midLeaseIncreaseCalc(u, effDate, proposedRent, excludeAdjId) {
+      if (!effDate) return { noDate: true };
+      var events = [];
+      leasesForUnit(u.id).forEach(function (x, li) {
+        if (x.startDate) events.push({ date: x.startDate, order: li * 10000, rent: num(x.rent) });
+        leaseRentAdjustments(x).forEach(function (a, ai) {
+          if (excludeAdjId && a.id === excludeAdjId) return;
+          events.push({ date: a.date, order: li * 10000 + 1 + ai, rent: a.rent });
+        });
+      });
+      events.sort(function (a, b) { if (a.date !== b.date) return a.date < b.date ? -1 : 1; return a.order - b.order; });
+      var prevRent = null;
+      events.forEach(function (ev) { if (ev.date < effDate && ev.rent != null) prevRent = ev.rent; });
+      if (prevRent == null) return { noPrev: true };
+      var yr = Number(effDate.slice(0, 4));
+      var ai = aipInfo(yr);
+      var aipAmt = ai.pct == null ? 0 : round2(prevRent * ai.pct / 100);
+      var allowance = aipAmt;
+      var bankedAvail = round2(computeBanked(u.id, effDate, excludeAdjId).balance);
+      var cap = round2(prevRent * 0.10);
+      var maxTake = round2(Math.min(round2(allowance + bankedAvail), cap));
+      var res = { prevRent: prevRent, year: yr, aipPct: ai.pct, aipEstimated: ai.estimated, aipAmt: aipAmt, allowance: allowance, bankedAvail: bankedAvail, cap: cap, maxTake: maxTake, maxRent: round2(prevRent + maxTake) };
+      var prop = num(proposedRent);
+      if (prop != null) {
+        var inc = round2(prop - prevRent);
+        res.proposed = prop; res.inc = inc;
+        res.incPct = prevRent ? Math.round(inc / prevRent * 10000) / 100 : null;
+        if (inc > allowance) { res.used = round2(Math.min(Math.max(bankedAvail, 0), inc - allowance)); res.earned = 0; }
+        else { res.earned = round2(allowance - Math.max(inc, 0)); res.used = 0; }
+        res.over = round2(inc - maxTake);
+        res.overCap = round2(inc - cap);
+      }
+      return res;
+    }
+    function paintRentIncPanel(form) {
+      var panel = $('#rentIncCalcPanel', form); if (!panel) return;
+      var l = leaseById(form.getAttribute('data-rent-inc-form')); if (!l) { panel.innerHTML = ''; return; }
+      var u = unitById(l.unitId); if (!u) { panel.innerHTML = ''; return; }
+      var excludeAdjId = form.getAttribute('data-adj-id') || '';
+      var r = midLeaseIncreaseCalc(u, form.date.value, form.rent.value, excludeAdjId);
+      var h = '<div class="result-box"><div class="rowline"><h3 style="margin:0;font-size:1rem">Allowed increase at this date — automatic</h3><span class="pill blue">§6-234</span></div>';
+      if (r.noDate) {
+        h += '<p class="sub" style="margin:.45rem 0 0">Pick the effective date and this panel works out the rent in effect just before it, the AIP for that year, the banked balance available, and the maximum lawful rent. No 5% new-tenancy component applies — the tenants do not change mid-lease.</p>';
+        panel.innerHTML = h + '</div>';
+        return;
+      }
+      if (r.noPrev) {
+        h += '<p class="sub" style="margin:.45rem 0 0">No rent is in effect before this date on this unit\u2019s lease history, so there is nothing to measure an increase against. A mid-lease increase needs an effective date after the lease\u2019s starting rent takes effect.</p>';
+        panel.innerHTML = h + '</div>';
+        return;
+      }
+      h += '<p class="sub" style="margin:.35rem 0 .2rem">Rent in effect just before ' + fmtDate(form.date.value) + ': <strong class="num">' + money(r.prevRent) + '/mo</strong> (lease of ' + esc(l.tenant || 'Tenant not recorded') + ', including any earlier increases). Same tenants throughout — no new-tenancy component.</p>' +
+        '<div class="sub">Maximum lawful rent from this date</div><div class="big num">' + money(r.maxRent) + '<span style="font-size:1rem;font-weight:600">/mo</span></div>' +
+        '<div class="calc-line"><span>AIP ' + (r.aipPct == null ? '—' : r.aipPct + '%') + ' of rent in effect (' + r.year + ')' + (r.aipEstimated ? ' — <strong>estimate — AIP for ' + r.year + ' not yet published</strong>, using the most recent published AIP' : '') + '</span><span class="amt">' + money(r.aipAmt) + '</span></div>' +
+        '<div class="calc-line"><span>New tenancy — 5% of Base Rent</span><span class="amt">' + money(0) + ' — not applicable mid-lease</span></div>' +
+        '<div class="calc-line"><span>Total allowance (AIP only)</span><span class="amt">' + money(r.allowance) + '</span></div>' +
+        '<div class="calc-line"><span>Banked rent available at the effective date</span><span class="amt">' + money(r.bankedAvail) + '</span></div>' +
+        '<div class="calc-line"><span>10% cap (of rent in effect)</span><span class="amt">' + money(r.cap) + '</span></div>' +
+        '<div class="calc-line"><span><strong>May take now</strong> (allowance + banked, capped)</span><span class="amt"><strong>' + money(r.maxTake) + '</strong></span></div>';
+      if (form.noticeDate && form.noticeDate.value && form.date.value) {
+        var nd = daysBetween(form.noticeDate.value, form.date.value);
+        if (nd < 90) h += '<div class="alert amber" style="margin-top:.6rem"><p><span class="t">Notice is short.</span> The notice date entered is only ' + nd + ' days before the effective date — a rent increase notice must be given at least 90 days ahead, or it is void.</p></div>';
+      }
+      if (r.proposed != null) {
+        h += '<div class="calc-line"><span>New rent typed above: ' + money(r.proposed) + '/mo — increase of ' + money(r.inc) + ' (' + (r.incPct == null ? '—' : r.incPct + '%') + ')</span><span class="amt"></span></div>';
+        if (r.over > 0.005) h += '<div class="alert red" style="margin-top:.6rem"><p><span class="t">Over the lawful maximum.</span> This rent is ' + money(r.over) + ' above the maximum lawful rent of ' + money(r.maxRent) + '/mo at this date' + (r.overCap > 0.005 ? ', and the increase also exceeds the 10% cap by ' + money(r.overCap) : '') + '. Saving is not blocked, but the rent schedule, the banked ledger, and the journal will flag it.</p></div>';
+        else if (r.inc < 0) h += '<div class="alert blue" style="margin-top:.6rem"><p>This is a rent <strong>decrease</strong> of ' + money(-r.inc) + ' — always permitted. The untaken allowance of ' + money(r.earned) + ' banks automatically.</p></div>';
+        else h += '<div class="alert green" style="margin-top:.6rem"><p><span class="t">Within the limit.</span> ' + (r.used > 0 ? 'It uses <strong>' + money(r.used) + '</strong> of banked rent, leaving ' + money(round2(r.bankedAvail - r.used)) + ' banked.' : 'It uses no banked rent.') + (r.earned > 0 ? ' Coming in under the allowance banks <strong>' + money(r.earned) + '</strong> of new banked rent automatically.' : '') + '</p></div>';
+      } else {
+        h += '<p class="sub" style="margin:.5rem 0 0">Type the new rent above and this panel shows the increase, any banked rent it would use or earn, and an over-limit warning if it passes the maximum.</p>';
+      }
+      panel.innerHTML = h + '</div>';
     }
 
     function wireUnits(el) {
@@ -1922,6 +2390,7 @@
           state.units = state.units.filter(function (x) { return x.propertyId !== id; });
           state.leases = state.leases.filter(function (x) { return removedUnits.indexOf(x.unitId) === -1; });
           state.registrations = state.registrations.filter(function (x) { return removedUnits.indexOf(x.unitId) === -1; });
+          state.bankedAdjustments = (state.bankedAdjustments || []).filter(function (x) { return removedUnits.indexOf(x.unitId) === -1; });
           state.years = state.years.filter(function (x) { return removedUnits.indexOf(x.unitId) === -1; });
           if (removedUnits.indexOf(ui.unitId) !== -1) ui.unitId = null;
           closeFormPage(); ui.propId = null; ui.leaseDetailId = null;
@@ -1942,7 +2411,7 @@
       });
       $$('[data-unit-add]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
         e.preventDefault();
-        var nu = { id: uid(), propertyId: form.getAttribute('data-unit-add'), label: form.label.value.trim(), beds: form.beds.value, baths: form.baths.value, kitchen: form.kitchen.value, baseRent: form.baseRent.value, baseBasis: form.baseBasis.value, exempt: form.exempt.value, notes: '' };
+        var nu = { id: uid(), propertyId: form.getAttribute('data-unit-add'), label: form.label.value.trim(), beds: form.beds.value, baths: form.baths.value, kitchen: form.kitchen.value, baseRent: form.baseRent.value, baseBasis: form.baseBasis.value, bankedCarriedIn: form.bankedCarriedIn ? form.bankedCarriedIn.value : '', exempt: form.exempt.value, notes: '' };
         state.units.push(nu); ui.propId = nu.propertyId; ui.unitId = null; closeFormPage(); markDirty(); toast('Unit ' + nu.label + ' added.'); renderUnits();
       }); });
       var lk = $('#lookupDate', el);
@@ -1961,13 +2430,14 @@
           state.units = state.units.filter(function (x) { return x.id !== id; });
           state.leases = state.leases.filter(function (x) { return x.unitId !== id; });
           state.registrations = state.registrations.filter(function (x) { return x.unitId !== id; });
+          state.bankedAdjustments = (state.bankedAdjustments || []).filter(function (x) { return x.unitId !== id; });
           state.years = state.years.filter(function (x) { return x.unitId !== id; });
           closeFormPage(); ui.unitId = null; ui.leaseDetailId = null; markDirty(); toast('Unit deleted.'); renderUnits();
         });
       }); });
       $$('[data-unit-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
         e.preventDefault(); var u = unitById(form.getAttribute('data-unit-form')); if (!u) return;
-        ['label', 'beds', 'baths', 'kitchen', 'baseRent', 'baseBasis', 'exempt', 'notes'].forEach(function (k) { u[k] = form[k].value; });
+        ['label', 'beds', 'baths', 'kitchen', 'baseRent', 'baseBasis', 'bankedCarriedIn', 'exempt', 'notes'].forEach(function (k) { if (form[k]) u[k] = form[k].value; });
         u.label = u.label.trim(); ui.unitId = u.id; closeFormPage(); markDirty(); toast('Unit saved.'); renderUnits();
       }); });
       $$('[data-lease-new]', el).forEach(function (b) { b.addEventListener('click', function () { var uidForLease = b.getAttribute('data-lease-new'); if (uidForLease && unitById(uidForLease)) openAddLease(uidForLease); }); });
@@ -1988,8 +2458,7 @@
         var unitId = form.getAttribute('data-lease-form'), editId = form.getAttribute('data-lease-id');
         var rec = {
           tenant: form.tenant.value.trim(), startDate: form.startDate.value, endDate: form.endDate.value, rent: form.rent.value,
-          incAip: form.incAip.value, incNewTenancy: form.incNewTenancy.value, incBanked: form.incBanked.value,
-          bankedBegin: form.bankedBegin.value, bankedEarned: form.bankedEarned.value, bankedUsed: form.bankedUsed.value,
+          incAip: form.incAip.value, incNewTenancy: form.incNewTenancy.value,
           noticeDate: form.noticeDate.value, effectiveDate: form.effectiveDate.value,
           deposit: form.deposit.value, rightsAck: form.rightsAck.checked, rightsAckDate: form.rightsAckDate.value,
           notes: form.notes.value.trim()
@@ -2012,6 +2481,70 @@
         /* Edit returns to the lease detail page; Add returns to the parent unit page. */
         ui.leaseDetailId = editId ? savedLeaseId : null;
         markDirty(); renderUnits();
+      });
+      if ($('#leaseCalcPanel', form)) {
+        var repaintPanel = function () { paintLeasePanel(form); };
+        ['tenant', 'startDate', 'rent'].forEach(function (n) { if (form[n]) { form[n].addEventListener('input', repaintPanel); form[n].addEventListener('change', repaintPanel); } });
+        paintLeasePanel(form);
+      }
+      });
+      $$('[data-banked-adj-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var unitId = form.getAttribute('data-banked-adj-form');
+        var amt = num(form.amount.value);
+        if (!form.date.value) { toast('Enter the adjustment date.'); return; }
+        if (amt == null || amt === 0) { toast('Enter a non-zero adjustment amount — positive adds banked rent, negative removes it.'); return; }
+        if (!Array.isArray(state.bankedAdjustments)) state.bankedAdjustments = [];
+        state.bankedAdjustments.push({ id: uid(), unitId: unitId, date: form.date.value, amount: amt, note: form.note.value.trim() });
+        closeFormPage(); ui.unitId = unitId; ui.leaseDetailId = null;
+        markDirty(); toast('Banked rent adjustment added — the ledger recomputed.'); renderUnits();
+      }); });
+      $$('[data-rent-inc-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var leaseId = form.getAttribute('data-rent-inc-form'), adjId = form.getAttribute('data-adj-id');
+        var l = leaseById(leaseId); if (!l) return;
+        var d = form.date.value, newRent = num(form.rent.value);
+        if (!d) { toast('Enter the effective date — the increase is recorded as a dated change under this lease.'); return; }
+        if (newRent == null || newRent < 0) { toast('Enter the new rent.'); return; }
+        if (l.startDate && d < l.startDate) { toast('The effective date is before this lease starts (' + fmtDate(l.startDate) + ') — a mid-lease increase must fall within the lease.'); return; }
+        if (l.endDate && d > l.endDate) { toast('The effective date is after this lease ends (' + fmtDate(l.endDate) + ') — record the change on the lease it belongs to instead.'); return; }
+        if (form.noticeDate.value && form.noticeDate.value >= d) { toast('The notice date must be before the effective date.'); return; }
+        if (!Array.isArray(l.rentAdjustments)) l.rentAdjustments = [];
+        if (adjId) {
+          var existing = rentAdjById(l, adjId);
+          if (existing) { existing.date = d; existing.rent = form.rent.value; existing.noticeDate = form.noticeDate.value; existing.note = form.note.value.trim(); }
+          toast('Rent increase saved — the ledger, rent schedule, and journal recomputed.');
+        } else {
+          l.rentAdjustments.push({ id: uid(), date: d, rent: form.rent.value, noticeDate: form.noticeDate.value, note: form.note.value.trim() });
+          toast('Rent increase added — its banked earned/used effect is computed in the unit\u2019s ledger.');
+        }
+        closeFormPage();
+        ui.unitId = l.unitId; ui.leaseDetailId = l.id;
+        var uu = unitById(l.unitId); if (uu) ui.propId = uu.propertyId;
+        markDirty(); renderUnits();
+      });
+      if ($('#rentIncCalcPanel', form)) {
+        var repaintInc = function () { paintRentIncPanel(form); };
+        ['date', 'rent', 'noticeDate'].forEach(function (n) { if (form[n]) { form[n].addEventListener('input', repaintInc); form[n].addEventListener('change', repaintInc); } });
+        paintRentIncPanel(form);
+      }
+      });
+      $$('[data-rent-inc-del]', el).forEach(function (b) { b.addEventListener('click', function () {
+        var parts = b.getAttribute('data-rent-inc-del').split(':'); var lid = parts[0], aid = parts.slice(1).join(':');
+        var l = leaseById(lid); var a = l ? rentAdjById(l, aid) : null; if (!l || !a) return;
+        askConfirm('Delete rent increase?', 'Remove the mid-lease increase to ' + money(num(a.rent)) + '/mo effective ' + fmtDate(a.date) + ' under the lease of ' + (l.tenant || 'tenant not recorded') + '? Rent-on-a-date, the banked ledger, and the journal will recompute without it.', 'Delete increase').then(function (ok) {
+          if (!ok) return;
+          l.rentAdjustments = l.rentAdjustments.filter(function (x) { return x.id !== aid; });
+          markDirty(); toast('Rent increase deleted — everything recomputed.'); renderUnits();
+        });
+      }); });
+      $$('[data-adj-del]', el).forEach(function (b) { b.addEventListener('click', function () {
+        var id = b.getAttribute('data-adj-del');
+        askConfirm('Delete adjustment?', 'Remove this manual banked-rent adjustment line? The computed ledger, balances, and year-end figures will change.', 'Delete adjustment').then(function (ok) {
+          if (!ok) return;
+          state.bankedAdjustments = (state.bankedAdjustments || []).filter(function (a) { return a.id !== id; });
+          markDirty(); toast('Adjustment deleted — the ledger recomputed.'); renderUnits();
+        });
       }); });
       $$('[data-reg-toggle]', el).forEach(function (cb) { cb.addEventListener('change', function () {
         var parts = cb.getAttribute('data-reg-toggle').split(':'); var unitId = parts[0], yr = Number(parts[1]);
@@ -2127,6 +2660,8 @@
         });
       }
       if (!Array.isArray(state.docRecords)) state.docRecords = [];
+      if (!Array.isArray(state.bankedAdjustments)) state.bankedAdjustments = [];
+      state.units.forEach(function (u) { if (u.bankedCarriedIn === undefined) u.bankedCarriedIn = ''; });
       if (typeof state.landlord !== 'string') state.landlord = '';
       state.properties.forEach(function (p) { if (p.pre1978 == null) p.pre1978 = 'unknown'; if (p.yearBuilt == null) p.yearBuilt = ''; });
       /* ---- migrate old year-record files (v1) to leases (v2) ----
@@ -2165,6 +2700,10 @@
            start date (see leaseYear). Drop one if an older file has it,
            so it can never disagree with the dates. */
         if ('year' in l) delete l.year;
+        /* Dated mid-lease rent adjustments stay as recorded; a malformed
+           value is dropped to an empty list rather than breaking the
+           rent-history computation. */
+        if (l.rentAdjustments != null && !Array.isArray(l.rentAdjustments)) l.rentAdjustments = [];
       });
       state.docRecords.forEach(function (r) { if (r.myDocUrl == null) r.myDocUrl = ''; });
     }
@@ -2590,7 +3129,7 @@
         ['Allowable increases & the 10% cap', '§6-234', '<p>Rent may be raised <strong>once per 12 months</strong>, and the total of all components may never exceed <strong>10%</strong> in that period. Any allowable amount above the cap is not lost — it must be <strong>banked</strong>. The components are: the AIP, the new-tenancy 5% (when available), and previously banked rent. Extra increases are available only through a Rent Board fair-return application.</p><p>A landlord who is not in substantial compliance with the ordinance may not demand, accept, or retain <em>any</em> increase.</p>'],
         ['Allowable Increase Percentage (AIP)', '§6-234(b)(1)', '<p>The AIP is <strong>70% of the change in the Greater Boston CPI-U</strong> (the Nov 2022 amendment cut it from 100% of CPI and eliminated the old tax-rate adjustment). The city publishes it each <strong>September 1</strong> for the following year. History: 2022 — 4.3% · 2023 — 7.0% · 2024 — 2.0% · 2025 — 2.5% · 2026 — 2.2% · 2027 — 2.6%. The editable table lives on the Rent Roll tab.</p>'],
         ['New tenancy increase', '§6-234(b)(2)', '<p>On a change of tenancy the rent may rise by an additional <strong>5% of Base Rent</strong> — only if the prior tenant left <strong>voluntarily</strong>: no coercion, and no notice to quit or FED (eviction) action served. At most once per 12 months, and still inside the 10% cap.</p>'],
-        ['Banked rent', '§§6-234 / 6-235', '<p>Allowable increases you don\u2019t take are <strong>banked in dollars</strong>. Banked rent <strong>does not expire</strong>, carries across years, and must be <strong>reported at each annual registration</strong>. In this app the banked figures ride on the lease where each increase took effect — beginning balance, earned, used, and ending balance per lease — so the figure is auditable back to the 2020 base, and each year\u2019s registration figure is derived from the leases in the unit\u2019s annual view.</p>'],
+        ['Banked rent', '§§6-234 / 6-235', '<p>Allowable increases you don\u2019t take are <strong>banked in dollars</strong>. Banked rent <strong>does not expire</strong>, carries across years, and must be <strong>reported at each annual registration</strong>. In this app banked rent is <strong>computed automatically from the lease history</strong> — there are no banked figures to type in. At each rent change the allowance (the AIP for the year of the change, plus 5% of Base Rent on a turnover) is compared with the increase actually taken: the shortfall is earned, any excess uses the balance, and an increase beyond the allowance plus the balance, or beyond the 10% cap, is flagged. A calendar year with no rent change banks that year\u2019s AIP at year-end. The only banked figures entered by hand are a per-unit \u201cbanked rent carried in\u201d for the balance predating your earliest lease on file, and dated manual adjustment lines (for example a Rent Board fair-return increase) — everything else is derived, so the ledger, the Rent Roll, and the Year-End Close always tie out, and each year\u2019s registration figure comes from the same computation. <strong>To enter a mid-lease rent increase</strong> (rent changes during a lease, same tenants): open the lease and use “+ Add rent increase” in its Rent schedule — give the effective date and the new rent, and the increase is recorded as a dated change under that lease, with its allowed-increase calculation shown before you save. It earns or uses banked rent exactly like a rent change at a new lease, except that no 5% new-tenancy component ever applies mid-lease.</p>'],
         ['Rent Board fair return', '§6-234', '<p>An increase beyond the formula requires a Rent Board application, decided <strong>only</strong> under the Maintenance of Net Operating Income (MNOI) method — market-rent and capital-improvement methods are not permitted. The landlord bears the burden of proof. Tenants may appeal an increase to the Rent Board, and tenant unions may file collectively.</p>'],
         ['Increase notices', '§6-236', '<p>Written, signed, and given <strong>at least 90 days</strong> before the effective date. The notice must state: the tenancy start date, the effective date, the new amount, the banked rent remaining unused, and the justification for the increase. <strong>A defective notice is void.</strong> Use the calculator\u2019s notice panel to get the deadline and checklist.</p>'],
         ['Termination & reimbursements', '§6-237', '<p>No-cause termination requires <strong>90 days\u2019 notice</strong>; termination for cause, <strong>7 days</strong>. Short notice triggers a relocation reimbursement: <strong>60–89 days = one month\u2019s rent; 30–59 days = two months\u2019 rent</strong>.</p>'],
@@ -2614,10 +3153,10 @@
     function renderData() {
       ensureStateShape();
       var el = $('#view-data');
-      var counts = state.properties.length + ' properties · ' + state.units.length + ' units · ' + (state.leases || []).length + ' leases · ' + state.docRecords.length + ' document records · ' + state.tasks.length + ' tasks';
+      var counts = state.properties.length + ' properties · ' + state.units.length + ' units · ' + (state.leases || []).length + ' leases · ' + (state.bankedAdjustments || []).length + ' banked adjustments · ' + state.docRecords.length + ' document records · ' + state.tasks.length + ' tasks';
       el.innerHTML =
       '<div class="grid c2"><div class="card"><h2>Your rentals file</h2>' +
-      '<p class="sub">Everything in this app — properties, units, leases with their rent and banked figures, annual registrations, document links and delivery records, tasks, and the AIP table — is one JSON document, SetBook-style. Files saved by the older year-record version still load: each year record is converted to a lease spanning that year (end date set to Dec 31 — check it and correct it to the real lease end), and nothing is discarded. <strong>Save JSON</strong> prompts you to choose where to save — pick the file you saved or loaded last time to overwrite it in place, or choose a new location and name. <strong>Load JSON</strong> validates a file before anything is replaced, and your current data stays put if the file is invalid. Keep the file with your other property records and save after a working session.</p>' +
+      '<p class="sub">Everything in this app — properties, units (including each unit\u2019s banked rent carried in), leases, banked rent adjustment lines, annual registrations, document links and delivery records, tasks, and the AIP table — is one JSON document, SetBook-style. Banked rent earned and used is not stored as figures: it is computed from the lease history every time the app runs, so files saved by older versions load unchanged and their old per-lease banked figures are simply superseded by the computation. Files saved by the older year-record version still load: each year record is converted to a lease spanning that year (end date set to Dec 31 — check it and correct it to the real lease end), and nothing is discarded. <strong>Save JSON</strong> prompts you to choose where to save — pick the file you saved or loaded last time to overwrite it in place, or choose a new location and name. <strong>Load JSON</strong> validates a file before anything is replaced, and your current data stays put if the file is invalid. Keep the file with your other property records and save after a working session.</p>' +
       '<div class="kv"><div><div class="k">Current file</div><div class="val">' + esc(ui.fileName || 'Untitled rentals file') + '</div></div>' +
       '<div><div class="k">Status</div><div class="val">' + (ui.dirty ? 'Unsaved changes' : 'Saved') + '</div></div>' +
       '<div><div class="k">Contents</div><div class="val">' + counts + '</div></div></div>' +
@@ -2770,7 +3309,7 @@
       askConfirm('Start a new file?', 'The new file starts fresh with a single default property, “Property #1”. Your current data will be kept as a restorable snapshot in this tab, but save a JSON copy first if you need it outside the app.', 'Start new file').then(function (ok) {
         if (!ok) return;
         ui.snapshot = clone(state); ui.snapshotName = ui.fileName || 'previous data';
-        state = { format: FILE_FORMAT, version: FILE_VERSION, landlord: '', properties: [defaultProperty()], units: [], leases: [], registrations: [], years: [], tasks: [], aip: seedState().aip, docs: defaultDocs(), docRecords: [], _migratedV2: true };
+        state = { format: FILE_FORMAT, version: FILE_VERSION, landlord: '', properties: [defaultProperty()], units: [], leases: [], registrations: [], years: [], tasks: [], aip: seedState().aip, docs: defaultDocs(), docRecords: [], bankedAdjustments: [], _migratedV2: true };
         savedFileHandle = null;
         ui.fileName = null; ui.unitId = null; ui.propId = null; ui.leaseDetailId = null; ui.formPage = null; ui.editLeaseId = null; ui.leaseFormOpen = false;
         markDirty(); toast('New file started — rename “Property #1” to get going.'); render();
