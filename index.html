@@ -800,7 +800,7 @@
               '<td class="sub">' + (r.givenDate ? fmtDate(r.givenDate) : '—') + '</td>' +
               '<td class="r num">' + (r.done ? '—' : (r.daysOut == null ? '—' : (r.daysOut > 30 ? '<span class="pill red">' + r.daysOut + ' d</span>' : r.daysOut + ' d'))) + '</td>' +
               '<td>' + (r.myDocUrl ? '<a href="' + esc(r.myDocUrl) + '" target="_blank" rel="noopener">Open my copy ↗</a>' : '<span class="muted">—</span>') + '</td>' +
-              '<td>' + (r.officialUrl ? '<a href="' + esc(r.officialUrl) + '" target="_blank" rel="noopener">' + esc(r.officialLabel) + '</a>' : '<span class="muted">Landlord-drafted</span>') + '</td></tr>';
+              '<td>' + (r.officialUrl ? '<a href="' + esc(r.officialUrl) + '" target="_blank" rel="noopener">' + esc(r.officialLabel) + '</a>' : (r.docId === 'lease' ? '<span class="muted">Landlord\u2019s own document — no official form</span>' : '<span class="muted">Landlord-drafted</span>')) + '</td></tr>';
           }).join('') + '</tbody></table></div>';
       }
       return h + '</div>';
@@ -1336,7 +1336,7 @@
             '<td><label class="check" style="padding:0"><input type="checkbox" data-lease-doc-check="' + key + '"' + (cs.done ? ' checked' : '') + ' aria-label="Check off ' + esc(doc.name) + ' for this lease"><span>' + (cs.done ? '<span class="pill green">Done</span>' : '<span class="pill amber">Outstanding</span>') + '</span></label></td>' +
             '<td class="sub">' + (cs.givenDate ? fmtDate(cs.givenDate) : '—') + '</td>' +
             '<td>' + myDocCellHTML(l, r, cs) + '</td>' +
-            '<td class="sub">' + (doc.url ? '<a href="' + esc(doc.url) + '" target="_blank" rel="noopener">' + esc(doc.urlLabel || 'Open official source') + '</a>' : 'No official form — landlord-drafted') + '</td></tr>';
+            '<td class="sub">' + (doc.url ? '<a href="' + esc(doc.url) + '" target="_blank" rel="noopener">' + esc(doc.urlLabel || 'Open official source') + '</a>' : (r.docId === 'lease' ? 'Landlord\u2019s own document — no official form' : 'No official form — landlord-drafted')) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
       return h;
     }
@@ -1644,7 +1644,7 @@
         var isFocus = ui.focusDocLink === key;
         h += '<div class="doccheck' + (cs.done ? ' done' : '') + (r.status === 'conditional' ? ' cond' : '') + '"><div class="dc-head"><input type="checkbox" data-lease-doc-check="' + key + '"' + (cs.done ? ' checked' : '') + ' aria-label="Check off ' + esc(doc.name) + ' for this lease"><div class="grow"><div style="font-weight:700">' + esc(doc.name) + (r.status === 'conditional' ? ' <span class="pill amber">If pre-1978</span>' : '') + '</div>' +
           '<div class="sub">' + esc(r.reason) + '</div>' +
-          '<div class="linkrow"><span class="linktag official">Official source</span>' + (doc.url ? '<a href="' + esc(doc.url) + '" target="_blank" rel="noopener">' + esc(doc.urlLabel || 'Open official source') + '</a>' : '<span class="muted">No official form — landlord-drafted / your own document</span>') + '</div>' +
+          '<div class="linkrow"><span class="linktag official">Official source</span>' + (doc.url ? '<a href="' + esc(doc.url) + '" target="_blank" rel="noopener">' + esc(doc.urlLabel || 'Open official source') + '</a>' : '<span class="muted">' + (r.docId === 'lease' ? 'Landlord\u2019s own document — no official form; store your signed copy under My document' : 'No official form — landlord-drafted / your own document') + '</span>') + '</div>' +
           myDocAreaHTML({ url: cs.myDocUrl, isEditing: isEditing, isFocus: isFocus && !cs.myDocUrl, editAttr: 'data-lease-doc-link-edit="' + key + '"', saveAttr: 'data-lease-doc-link-form="' + key + '"', clearAttr: 'data-lease-doc-link-clear="' + key + '"' }) +
           '</div></div></div>';
       });
@@ -1905,11 +1905,11 @@
           url: 'https://maine.gov/dhhs/mecdc/sites/maine.gov.dhhs.mecdc/files/Radon%20Disclosure%20Statement%20for%20Landlords%20%28HHE%20810%29.pdf', urlLabel: 'Maine DHHS form HHE-810 (PDF)',
           extraUrl: 'https://legislature.maine.gov/statutes/14/title14sec6030-D.html', extraLabel: 'Governing statute — 14 M.R.S. §6030-D',
           note: '', verified: VERIFIED_DEFAULT },
-        { id: 'lease', name: 'The lease itself', issuer: 'The landlord\u2019s own document',
-          when: 'Signed by landlord and tenant at the start of tenancy',
-          ack: 'Signed by both parties; give the tenant a copy.',
+        { id: 'lease', name: 'Signed lease (executed lease agreement)', issuer: 'The landlord\u2019s own document',
+          when: 'At lease signing — for every lease, new tenancies and renewals alike',
+          ack: 'Signed (executed) by both parties; give the tenant a copy. Store the link to your signed copy as \u201cMy document\u201d on the lease\u2019s checklist.',
           url: '', urlLabel: '',
-          note: 'No official source — this is your own document. Note: the Maine Attorney General publishes a Model Landlord-Tenant Lease in the Maine Consumer Law Guide, if you want a starting template.',
+          note: 'No official source form exists for this item — the lease is the landlord\u2019s own document, so its checklist entry stores a link to your signed copy instead of an official-source link. The Maine Attorney General publishes a Model Landlord-Tenant Lease in the Maine Consumer Law Guide, if you want a starting template.',
           verified: VERIFIED_DEFAULT }
       ];
     }
@@ -1922,6 +1922,16 @@
       if (!Array.isArray(state.tasks)) state.tasks = [];
       if (!Array.isArray(state.aip) || !state.aip.length) state.aip = seedState().aip;
       if (!Array.isArray(state.docs) || !state.docs.length) state.docs = defaultDocs();
+      else {
+        /* Backfill any default document a saved file predates (notably
+           the signed lease itself) so every checklist requirement —
+           lease included — resolves to a real name and definition in
+           the checklist and the Documents Register, without touching
+           links the user has edited on documents already present. */
+        defaultDocs().forEach(function (dd) {
+          if (!state.docs.some(function (d) { return d.id === dd.id; })) state.docs.push(dd);
+        });
+      }
       if (!Array.isArray(state.docRecords)) state.docRecords = [];
       if (typeof state.landlord !== 'string') state.landlord = '';
       state.properties.forEach(function (p) { if (p.pre1978 == null) p.pre1978 = 'unknown'; if (p.yearBuilt == null) p.yearBuilt = ''; });
@@ -1976,6 +1986,14 @@
       function req(docId, status, reason) { return { docId: docId, status: status, reason: reason }; }
       var list = [];
       var why = t.isNewTenant ? 'Required for new tenants at lease signing.' : 'Required again when a new/renewed lease is signed.';
+      /* The signed lease itself is a first-class checklist item for
+         EVERY lease — new tenancy and renewal alike — listed first,
+         with the same check-off, date, and “My document” link to the
+         signed copy as every other item. It has no official source
+         form: it is the landlord's own document. */
+      list.push(req('lease', 'required', t.isNewTenant
+        ? 'The signed lease agreement itself for this tenancy — required for every lease, new tenancy or renewal. Check off when signed by both parties, give the tenant a copy, and store the link to your signed copy as “My document”.'
+        : 'The signed lease agreement itself for this renewal — required for every lease, new tenancy or renewal. Check off when signed by both parties, give the tenant a copy, and store the link to your signed copy as “My document”.'));
       list.push(req('rights', 'required', why + ' Signed acknowledgement kept 3 years (§6-238).'));
       list.push(req('energy', 'required', why + ' Must be given before the tenant signs the lease or pays a deposit.'));
       if (pre === 'yes') { list.push(req('lead-pamphlet', 'required', why + ' Property is pre-1978 housing.')); list.push(req('lead-disclosure', 'required', why + ' Property is pre-1978 housing.')); }
@@ -1984,7 +2002,6 @@
       list.push(req('smoking', 'required', why + ' Written notice before signing / deposit, unless the policy is in the lease itself.'));
       list.push(req('radon-pamphlet', 'required', why + ' Give with the radon disclosure.'));
       list.push(req('radon-disclosure', 'required', why));
-      list.push(req('lease', 'required', t.isNewTenant ? 'Signed lease for the new tenancy — give the tenant a copy.' : 'Signed renewed lease — give the tenant a copy.'));
       return { turnover: t, list: list };
     }
     function checkStateFor(l, docId) {
@@ -2044,7 +2061,7 @@
         (d.note ? '<p class="sub" style="margin-top:.55rem">' + esc(d.note) + '</p>' : '') +
         '<div class="linkrow"><span class="linktag official">Official source</span></div><div class="form-actions" style="margin-top:.3rem">';
       if (d.url) h += '<a class="btn small primary" href="' + esc(d.url) + '" target="_blank" rel="noopener">' + esc(d.urlLabel || 'Open source') + '</a>';
-      else h += '<span class="pill amber">No official form/link — landlord-drafted</span>';
+      else h += '<span class="pill amber">' + (d.id === 'lease' ? 'Landlord\u2019s own document — no official form' : 'No official form/link — landlord-drafted') + '</span>';
       if (d.extraUrl) h += '<a class="btn small" href="' + esc(d.extraUrl) + '" target="_blank" rel="noopener">' + esc(d.extraLabel || 'Statute') + '</a>';
       h += '<button class="btn small ghost" type="button" data-doc-editlink="' + d.id + '">' + (ui.editDocId === d.id ? 'Close link editor' : 'Edit official link') + '</button></div>';
 
