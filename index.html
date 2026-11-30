@@ -1316,7 +1316,7 @@
         if (num(u.baseRent) == null) alerts.push({ cls: 'amber', t: where + ': no Base Rent recorded', b: 'Base Rent (rent charged June 1, 2020, or first rent for newer units) is required for the 5% new-tenancy calculation and must be provable at registration (§6-233).' });
         if (leasesForUnit(u.id).length && !regFiled(u.id, cy)) alerts.push({ cls: 'amber', t: where + ': ' + cy + ' city registration not marked filed', b: 'Annual registration is due Dec 31, ' + cy + ' at $55/unit (§6-151(c)). Mark it filed in the unit\u2019s derived annual view.' });
         var cl = leaseOnDate(u.id, todayISO());
-        if (cl && cl.tenant && !cl.rightsAck) alerts.push({ cls: 'amber', t: where + ': no signed rights-document acknowledgement for the current lease', b: 'The Rental Housing Rights document must be given at the start of tenancy and on any update, with the signed acknowledgement kept 3 years (§6-238).' });
+        if (cl && cl.tenant && !cl.rightsAck && rightsRequiredForLease(cl)) alerts.push({ cls: 'amber', t: where + ': no signed rights-document acknowledgement for the current lease', b: 'The Rental Housing Rights document must be given at the start of tenancy and on any update, with the signed acknowledgement kept 3 years (§6-238).' });
         if (cl && cl.endDate) { var ed = daysUntil(cl.endDate); if (ed != null && ed >= 0 && ed <= 45) alerts.push({ cls: 'amber', t: where + ': lease ends ' + fmtDate(cl.endDate), b: 'This lease ends in ' + ed + ' day' + (ed === 1 ? '' : 's') + '. Add the renewal or the next tenancy\u2019s lease when it is signed — turnover will be inferred from the tenant name.' }); }
         if (!cl && latestLease(u.id)) alerts.push({ cls: 'amber', t: where + ': vacant today', b: 'No lease covers today\u2019s date. If a tenancy is running, add its lease; rent-on-a-date reads vacant until you do.' });
       });
@@ -1725,7 +1725,7 @@
               '<td class="sub">' + esc(t.label) + '</td>' +
               '<td class="r num">' + money(bankedEnd(l)) + '</td>' +
               '<td>' + docsCellHTML(u, l) + '</td>' +
-              '<td>' + (l.rightsAck ? '<span class="pill green">Ack on file</span>' : '<span class="pill amber">Ack missing</span>') + '</td>' +
+              '<td>' + (l.rightsAck ? '<span class="pill green">Ack on file</span>' : (rightsRequiredForLease(l) ? '<span class="pill amber">Ack missing</span>' : '<span class="pill">Not required</span>')) + '</td>' +
               '<td>' + st + '</td></tr>';
           }).join('') + '</tbody></table></div>';
       }
@@ -1836,7 +1836,7 @@
         (leaseYear(l) ? '<span class="pill" title="Inferred from the lease start date — a lease has no year of its own">' + leaseYear(l) + ' lease</span> ' : '') +
         (coversToday ? '<span class="pill green">Current lease</span> ' : '') +
         (t.gapDays > 0 ? '<span class="pill amber">' + t.gapDays + '-day vacancy before this lease</span> ' : '') +
-        '<span class="pill ' + (l.rightsAck ? 'green' : 'amber') + '">' + (l.rightsAck ? 'Rights doc acknowledged' : 'Rights ack missing') + '</span></div>' +
+        '<span class="pill ' + (l.rightsAck ? 'green' : (rightsRequiredForLease(l) ? 'amber' : '')) + '">' + (l.rightsAck ? 'Rights doc acknowledged' : (rightsRequiredForLease(l) ? 'Rights ack missing' : 'Rights doc not required')) + '</span></div>' +
         '</div>' +
         '<button class="btn small" type="button" data-edit-lease-page="' + l.id + '">Edit lease</button>' +
         '<button class="btn small danger" type="button" data-lease-del="' + l.id + '">Delete lease</button></div>' +
@@ -1852,7 +1852,7 @@
         termRow('Increase at this lease', incParts.length ? incParts.join(' + ') : '—') +
         termRow('Banked rent (computed)', pl ? 'Rent change at this lease: allowance <span class="num">' + money(pl.allowance) + '</span> (AIP <span class="num">' + money(pl.aipAmt) + '</span>' + (pl.ntAmt ? ' + new tenancy <span class="num">' + money(pl.ntAmt) + '</span>' : '') + ') · earned <span class="num">' + money(pl.earned) + '</span> · used <span class="num">' + money(pl.used) + '</span> · <strong>balance after: <span class="num">' + money(be) + '</span></strong>' : 'No rent change at this lease · <strong>banked balance in effect: <span class="num">' + money(be) + '</span></strong>') +
         termRow('Increase notice → effective', (l.noticeDate ? fmtDate(l.noticeDate) : '—') + ' → ' + (l.effectiveDate ? fmtDate(l.effectiveDate) : '—')) +
-        termRow('Rights acknowledgement', l.rightsAck ? 'On file' + (l.rightsAckDate ? ' · ' + fmtDate(l.rightsAckDate) : '') + ' <span class="sub">(keep the signed copy 3 years)</span>' : 'Not on file') +
+        termRow('Rights acknowledgement', l.rightsAck ? 'On file' + (l.rightsAckDate ? ' · ' + fmtDate(l.rightsAckDate) : '') + ' <span class="sub">(keep the signed copy 3 years)</span>' : (rightsRequiredForLease(l) ? 'Not on file' : 'Not on file <span class="sub">\u2014 not required: this lease began before the ordinance took effect (Dec 6, 2020)</span>')) +
         (l.notes ? termRow('Notes', esc(l.notes)) : '') +
         '</tbody></table>' +
         '</div>';
@@ -2194,7 +2194,7 @@
         '<span class="pill blue">' + esc(t.label) + '</span>' +
         (coversToday ? '<span class="pill green">Current lease</span>' : '') +
         (t.gapDays > 0 ? '<span class="pill amber">' + t.gapDays + '-day vacancy before this lease</span>' : '') +
-        '<span class="pill ' + (l.rightsAck ? 'green' : 'amber') + '">' + (l.rightsAck ? 'Rights doc acknowledged' : 'Rights ack missing') + '</span>' +
+        '<span class="pill ' + (l.rightsAck ? 'green' : (rightsRequiredForLease(l) ? 'amber' : '')) + '">' + (l.rightsAck ? 'Rights doc acknowledged' : (rightsRequiredForLease(l) ? 'Rights ack missing' : 'Rights doc not required')) + '</span>' +
         '<span style="flex:1"></span>' +
         '<button class="btn small" type="button" data-lease-edit="' + l.id + '">Edit</button>' +
         '<button class="btn small danger" type="button" data-lease-del="' + l.id + '">Delete</button></div>' +
@@ -2765,6 +2765,14 @@
        (new tenants) or a renewal (same tenant) is inferred from the
        previous lease — see turnoverForLease. Both get the signing
        packet; lead documents depend on the property's pre-1978 status. */
+    /* The rights-document duty (\u00a76-238) attaches at the commencement
+       of a rental \u2014 and neither the ordinance nor the document itself
+       existed before the ordinance took effect on Dec 6, 2020, so a
+       lease that began before that date never required it; it becomes
+       required at the next lease signing, and again whenever the city
+       updates the document. (User decision 2026-11-30.) */
+    var ORDINANCE_EFFECTIVE = '2020-12-06';
+    function rightsRequiredForLease(l) { return !(l && l.startDate && l.startDate < ORDINANCE_EFFECTIVE); }
     function getLeaseDocRequirements(unit, lease) {
       var prop = propById(unit.propertyId);
       var pre = prop ? (prop.pre1978 || 'unknown') : 'unknown';
@@ -2780,7 +2788,8 @@
       list.push(req('lease', 'required', t.isNewTenant
         ? 'The signed lease agreement itself for this tenancy — required for every lease, new tenancy or renewal. Check off when signed by both parties, give the tenant a copy, and store the link to your signed copy as “My document”.'
         : 'The signed lease agreement itself for this renewal — required for every lease, new tenancy or renewal. Check off when signed by both parties, give the tenant a copy, and store the link to your signed copy as “My document”.'));
-      list.push(req('rights', 'required', why + ' Signed acknowledgement kept 3 years (§6-238).'));
+      if (rightsRequiredForLease(lease)) list.push(req('rights', 'required', why + ' Signed acknowledgement kept 3 years (§6-238).'));
+      else list.push(req('rights', 'not-required', 'Not required \u2014 this lease began before the rent control ordinance took effect (Dec 6, 2020), and \u00a76-238 requires the document at the commencement of a rental; the document did not exist yet. It is required at the next lease signing, and again whenever the city updates it.'));
       list.push(req('energy', 'required', why + ' Must be given before the tenant signs the lease or pays a deposit.'));
       if (pre === 'yes') { list.push(req('lead-pamphlet', 'required', why + ' Property is pre-1978 housing.')); list.push(req('lead-disclosure', 'required', why + ' Property is pre-1978 housing.')); }
       else if (pre === 'no') { list.push(req('lead-pamphlet', 'not-required', 'Not required — property was not built before 1978.')); list.push(req('lead-disclosure', 'not-required', 'Not required — property was not built before 1978.')); }
