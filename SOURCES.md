@@ -12,7 +12,7 @@
 
 ## Per-document sources
 1. Rental Housing Rights (City of Portland) — same CivicPlus link as checklist above. Give at start of tenancy + on update; signed acknowledgement kept ≥3 years; post in common area.
-2. Energy Efficiency Disclosure (Maine PUC) — https://www.maine.gov/mpuc/online/forms/EnergyEfficiencyDisclosure.html ; statute 14 M.R.S. §6030-C https://www.mainelegislature.org/legis/statutes/14/title14sec6030-C.html . Before signing/deposit; signed; retain ≥3 years.
+2. Energy Efficiency Disclosure (Maine PUC) — https://www.maine.gov/mpuc/sites/maine.gov.mpuc/files/inline-files/RentalEffDisclosureForm.pdf (the form PDF itself; corrected by the user 2026-11-30 — the earlier /online/forms/EnergyEfficiencyDisclosure.html page does not serve the form; PDF confirmed live 2026-11-30) ; statute 14 M.R.S. §6030-C https://www.mainelegislature.org/legis/statutes/14/title14sec6030-C.html . Before signing/deposit; signed; retain ≥3 years.
 3. Lead Paint Pamphlet (EPA, pre-1978 only) — https://www.epa.gov/lead/protect-your-family-lead-your-home
 4. Lead Based Paint Disclosure Form (Maine, pre-1978 only) — http://www.maine.gov/dep/waste/lead/documents/lease.pdf
 5. Smoking Policy Disclosure — no official form; official checklist: "(To be drafted by the landlord)". Maine 14 M.R.S. §6030-E (written notice before lease/deposit + signed acknowledgement; not needed separately if policy is in the lease).
