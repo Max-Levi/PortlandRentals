@@ -1801,6 +1801,9 @@
           var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0] || { name: r.docId, url: '', urlLabel: '' };
           var cs = checkStateFor(l, r.docId);
           var key = l.id + ':' + r.docId;
+          if (r.docId === 'rights' && r.status === 'not-required') {
+            return '<tr><td colspan="6" style="background:var(--amber-bg)"><strong>' + esc(doc.name) + '</strong> <span class="pill">Not needed for this lease</span><br><span class="sub">' + esc(r.reason) + '</span></td></tr>';
+          }
           if (r.status === 'not-required') {
             return '<tr><td><strong>' + esc(doc.name) + '</strong></td><td class="sub">' + esc(r.reason) + '</td><td><span class="pill">Not required</span></td><td class="sub">—</td><td class="sub">—</td><td class="sub">' + (doc.url ? '<a href="' + esc(doc.url) + '" target="_blank" rel="noopener">' + esc(doc.urlLabel || 'Open official source') + '</a>' : '—') + '</td></tr>';
           }
@@ -2788,7 +2791,7 @@
         ? 'The signed lease agreement itself for this tenancy — required for every lease, new tenancy or renewal. Check off when signed by both parties, give the tenant a copy, and store the link to your signed copy as “My document”.'
         : 'The signed lease agreement itself for this renewal — required for every lease, new tenancy or renewal. Check off when signed by both parties, give the tenant a copy, and store the link to your signed copy as “My document”.'));
       if (rightsRequiredForLease(lease)) list.push(req('rights', 'required', why + ' Signed acknowledgement kept 3 years (§6-238).'));
-      else list.push(req('rights', 'not-required', 'Not required \u2014 this lease began before the rent control ordinance took effect (Dec 6, 2020), and \u00a76-238 requires the document at the commencement of a rental; the document did not exist yet. It is required at the next lease signing, and again whenever the city updates it.'));
+      else list.push(req('rights', 'not-required', 'Not needed for this lease. It began before Portland\u2019s rent control ordinance took effect on Dec 6, 2020, and \u00a76-238 requires the rights document at the commencement of a rental \u2014 so a lease that was already running, even one that crossed Dec 6, 2020, did not require it mid-lease (the document did not exist yet). It becomes required at the next lease signing, and again whenever the city updates the document.'));
       list.push(req('energy', 'required', why + ' Must be given before the tenant signs the lease or pays a deposit.'));
       if (pre === 'yes') { list.push(req('lead-pamphlet', 'required', why + ' Property is pre-1978 housing.')); list.push(req('lead-disclosure', 'required', why + ' Property is pre-1978 housing.')); }
       else if (pre === 'no') { list.push(req('lead-pamphlet', 'not-required', 'Not required — property was not built before 1978.')); list.push(req('lead-disclosure', 'not-required', 'Not required — property was not built before 1978.')); }
