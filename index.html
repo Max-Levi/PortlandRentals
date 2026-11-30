@@ -2629,9 +2629,9 @@
         { id: 'energy', name: 'Energy Efficiency Disclosure', issuer: 'Maine Public Utilities Commission (standard form)',
           when: 'Before the tenant signs the lease or pays a deposit',
           ack: 'Tenant signature required — retain the signed statement at least 3 years.',
-          url: 'https://www.maine.gov/mpuc/online/forms/EnergyEfficiencyDisclosure.html', urlLabel: 'Maine PUC form',
+          url: 'https://www.maine.gov/mpuc/sites/maine.gov.mpuc/files/inline-files/RentalEffDisclosureForm.pdf', urlLabel: 'Maine PUC form (PDF)',
           extraUrl: 'https://www.mainelegislature.org/legis/statutes/14/title14sec6030-C.html', extraLabel: 'Governing statute — 14 M.R.S. §6030-C',
-          note: '', verified: VERIFIED_DEFAULT },
+          note: '', verified: '2026-11-30' },
         { id: 'lead-pamphlet', name: 'Lead Paint Pamphlet — "Protect Your Family From Lead in Your Home"', issuer: 'U.S. Environmental Protection Agency',
           when: 'At lease signing — pre-1978 housing only',
           ack: 'Receipt is acknowledged by the tenant on the lead disclosure form.',
@@ -2685,6 +2685,18 @@
         defaultDocs().forEach(function (dd) {
           if (!state.docs.some(function (d) { return d.id === dd.id; })) state.docs.push(dd);
         });
+      }
+      /* Repair the Energy Efficiency Disclosure link in files saved
+         before 2026-11-30: the old default pointed at a PUC forms page
+         that does not serve the form; the form itself is a PDF on the
+         PUC site (link corrected by the user and re-verified
+         2026-11-30). Only the exact old default is replaced \u2014 a link
+         the user edited themselves is left alone. */
+      var energyDoc = state.docs.filter(function (d) { return d.id === 'energy'; })[0];
+      if (energyDoc && energyDoc.url === 'https://www.maine.gov/mpuc/online/forms/EnergyEfficiencyDisclosure.html') {
+        energyDoc.url = 'https://www.maine.gov/mpuc/sites/maine.gov.mpuc/files/inline-files/RentalEffDisclosureForm.pdf';
+        if (energyDoc.urlLabel === 'Maine PUC form') energyDoc.urlLabel = 'Maine PUC form (PDF)';
+        energyDoc.verified = '2026-11-30';
       }
       if (!Array.isArray(state.docRecords)) state.docRecords = [];
       if (!Array.isArray(state.bankedAdjustments)) state.bankedAdjustments = [];
