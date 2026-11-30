@@ -376,8 +376,6 @@
       table.terms th { text-align: left; width: 34%; color: var(--ink-2); font-weight: 600; padding: .45rem .6rem .45rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
       table.terms td { padding: .45rem 0; border-bottom: 1px solid var(--line); }
       tr.gaprow td { color: var(--amber); font-weight: 600; background: var(--amber-bg); }
-      tr.adjrow td { background: var(--surface-2); font-size: .88rem; }
-      tr.adjrow td:first-child { padding-left: 1.4rem; }
       @media print {
         /* Print always in the default ink-friendly Ledger Green palette, whatever scheme is on screen. */
         :root, :root[data-scheme="navy"], :root[data-scheme="oxblood"], :root[data-scheme="brass"], :root[data-scheme="graphite"] {
@@ -1686,7 +1684,7 @@
       h += '</div>';
 
       /* lease timeline */
-      h += '<div class="card"><div class="rowline"><div class="grow"><h3 style="margin:0">Lease timeline</h3><p class="sub" style="margin:.25rem 0 0">Each lease with its real <strong>start and end dates</strong> — leave the end date blank for an ongoing / month-to-month tenancy. <strong>Turnover</strong>, <strong>renewals</strong>, and <strong>vacancy gaps</strong> are inferred from the sequence. <strong>Mid-lease rent changes</strong> appear as their own rows under the lease they belong to, showing the new rent and the size of the change. Select a lease to open its page: terms, rent schedule, and the document checklist for its signing.</p></div><button class="btn primary small" type="button" data-add-lease-page="' + u.id + '">+ Add lease</button></div>';
+      h += '<div class="card"><div class="rowline"><div class="grow"><h3 style="margin:0">Lease timeline</h3><p class="sub" style="margin:.25rem 0 0">Each lease with its real <strong>start and end dates</strong> — leave the end date blank for an ongoing / month-to-month tenancy. <strong>Turnover</strong>, <strong>renewals</strong>, and <strong>vacancy gaps</strong> are inferred from the sequence. <strong>Mid-lease rent changes</strong> are shown inside the lease\u2019s own row, under its starting rent, with the date and size of each change. Select a lease to open its page: terms, rent schedule, and the document checklist for its signing.</p></div><button class="btn primary small" type="button" data-add-lease-page="' + u.id + '">+ Add lease</button></div>';
       if (!ls.length) h += '<div class="empty" style="margin-top:.7rem"><p>No leases yet.</p><p class="sub">Use “+ Add lease” to add the first lease — the form opens on its own page.</p></div>';
       else {
         var asc = leasesForUnit(u.id);
@@ -1699,43 +1697,35 @@
           entries.push({ lease: l });
         });
         entries.reverse();
-        var cbTl = computeBanked(u.id);
         h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Start</th><th>End</th><th>Tenant</th><th class="r">Rent /mo</th><th>Turnover</th><th class="r">Banked end</th><th>Rights</th><th>Status</th></tr></thead><tbody>' +
           entries.map(function (e) {
             if (e.gap != null) return '<tr class="gaprow"><td colspan="8">Vacant — ' + e.gap + ' day' + (e.gap === 1 ? '' : 's') + ' between ' + fmtDate(e.from) + ' and ' + fmtDate(e.to) + '</td></tr>';
             var l = e.lease;
             var t = turnoverForLease(u.id, l);
             var st = leaseCovers(l, todayISO()) ? '<span class="pill green">Current</span>' : (l.startDate > todayISO() ? '<span class="pill blue">Upcoming</span>' : '<span class="pill">Ended</span>');
-            /* Mid-lease rent changes get their own rows under the lease:
-               the timeline is in descending order, so the changes are
-               listed newest first, each with the rent it replaced, the
-               dollar / percent change, and the banked balance right
-               after it (from the same computed banked model). */
+            /* Mid-lease rent changes are shown inside the lease's own
+               row \u2014 a line under the starting rent for each change, with
+               its effective date, the new rent, and the $ / % change from
+               the rent it replaced \u2014 so the timeline stays in lease
+               order and no change ever appears as a row of its own, out
+               of date sequence. */
             var adjsAsc = leaseRentAdjustments(l).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-            var chain = []; var prChain = num(l.rent);
-            adjsAsc.forEach(function (a) { chain.push({ a: a, prev: prChain }); if (a.rent != null) prChain = a.rent; });
-            var finalRent = rentInEffectForLease(l, l.endDate || todayISO());
-            var adjRows = chain.slice().reverse().map(function (c) {
-              var a = c.a; var d = (a.rent != null && c.prev != null) ? round2(a.rent - c.prev) : null;
-              var pctTxt = (d != null && c.prev) ? ' \u00b7 ' + (d >= 0 ? '+' : '') + (Math.round(d / c.prev * 1000) / 10) + '%' : '';
-              var bal = null;
-              cbTl.rows.forEach(function (r) { if (r.kind === 'change' && r.isAdjustment && r.leaseId === l.id && r.date === a.date) bal = r.balance; });
-              return '<tr class="adjrow clickable" data-goto-lease="' + l.id + '" title="Open lease page"><td class="num" style="white-space:nowrap">' + fmtDate(a.date) + '</td>' +
-                '<td><span class="muted">\u2014</span></td>' +
-                '<td><span class="sub">' + (d != null && d < 0 ? 'Mid-lease decrease' : 'Mid-lease increase') + (a.note ? ' \u00b7 ' + esc(a.note) : '') + '</span></td>' +
-                '<td class="r num">' + money(a.rent) + (d != null ? '<br><span class="sub">' + (d >= 0 ? '+' : '-') + money(Math.abs(d)) + pctTxt + '</span>' : '') + '</td>' +
-                '<td class="sub">Mid-lease \u2014 same tenant</td>' +
-                '<td class="r num">' + (bal != null ? money(bal) : '\u2014') + '</td>' +
-                '<td></td><td></td></tr>';
-            }).join('');
+            var rentCell = money(num(l.rent));
+            var prChain = num(l.rent);
+            adjsAsc.forEach(function (a) {
+              var d = (a.rent != null && prChain != null) ? round2(a.rent - prChain) : null;
+              var pctTxt = (d != null && prChain) ? ' \u00b7 ' + (d >= 0 ? '+' : '') + (Math.round(d / prChain * 1000) / 10) + '%' : '';
+              rentCell += '<br><span class="sub">' + fmtDate(a.date) + ': \u2192 ' + money(a.rent) + (d != null ? ' (' + (d >= 0 ? '+' : '-') + money(Math.abs(d)) + pctTxt + ')' : '') + (a.note ? ' \u00b7 ' + esc(a.note) : '') + '</span>';
+              if (a.rent != null) prChain = a.rent;
+            });
             return '<tr class="clickable" data-goto-lease="' + l.id + '" title="Open lease page"><td class="num" style="white-space:nowrap">' + fmtDate(l.startDate) + '</td>' +
               '<td class="num" style="white-space:nowrap">' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + '</td>' +
               '<td><strong>' + esc(l.tenant || 'Tenant not recorded') + '</strong></td>' +
-              '<td class="r num">' + money(num(l.rent)) + (adjsAsc.length && finalRent != null && finalRent !== num(l.rent) ? '<br><span class="sub">\u2192 ' + money(finalRent) + (l.endDate ? ' at end' : ' now') + '</span>' : '') + '</td>' +
+              '<td class="r num">' + rentCell + '</td>' +
               '<td class="sub">' + esc(t.label) + '</td>' +
               '<td class="r num">' + money(bankedEnd(l)) + '</td>' +
               '<td>' + (l.rightsAck ? '<span class="pill green">Ack on file</span>' : '<span class="pill amber">Ack missing</span>') + '</td>' +
-              '<td>' + st + '</td></tr>' + adjRows;
+              '<td>' + st + '</td></tr>';
           }).join('') + '</tbody></table></div>';
       }
       h += '</div>';
@@ -3166,7 +3156,7 @@
         ['Allowable increases & the 10% cap', '§6-234', '<p>Rent may be raised <strong>once per 12 months</strong>, and the total of all components may never exceed <strong>10%</strong> in that period. Any allowable amount above the cap is not lost — it must be <strong>banked</strong>. The components are: the AIP, the new-tenancy 5% (when available), and previously banked rent. Extra increases are available only through a Rent Board fair-return application.</p><p>A landlord who is not in substantial compliance with the ordinance may not demand, accept, or retain <em>any</em> increase.</p>'],
         ['Allowable Increase Percentage (AIP)', '§6-234(b)(1)', '<p>The AIP is <strong>70% of the change in the Greater Boston CPI-U</strong> (the Nov 2022 amendment cut it from 100% of CPI and eliminated the old tax-rate adjustment). The city publishes it each <strong>September 1</strong> for the following year. History: 2022 — 4.3% · 2023 — 7.0% · 2024 — 2.0% · 2025 — 2.5% · 2026 — 2.2% · 2027 — 2.6%. The editable table lives on the Rent Roll tab.</p>'],
         ['New tenancy increase', '§6-234(b)(2)', '<p>On a change of tenancy the rent may rise by an additional <strong>5% of Base Rent</strong> — only if the prior tenant left <strong>voluntarily</strong>: no coercion, and no notice to quit or FED (eviction) action served. At most once per 12 months, and still inside the 10% cap.</p>'],
-        ['Banked rent', '§§6-234 / 6-235', '<p>Allowable increases you don\u2019t take are <strong>banked in dollars</strong>. Banked rent could not accrue before <strong>2022</strong> \u2014 the ordinance took effect Jan 1, 2021, the first AIP applies to 2022, and the city confirms landlords had no banked rent available until 2022 \u2014 so in this app no year before 2022 earns banked rent, and rent changes before 2022 are baseline history with no earned or used effect. Banked rent <strong>does not expire</strong>, carries across years, and must be <strong>reported at each annual registration</strong>. In this app banked rent is <strong>computed automatically from the lease history</strong> — there are no banked figures to type in. At each rent change the allowance (the AIP for the year of the change, plus 5% of Base Rent on a turnover) is compared with the increase actually taken: the shortfall is earned, any excess uses the balance, and an increase beyond the allowance plus the balance, or beyond the 10% cap, is flagged. A calendar year with no rent change banks that year\u2019s AIP at year-end (from 2022 on \u2014 banked rent did not exist before then). The only banked figures entered by hand are a per-unit \u201cbanked rent carried in\u201d for the balance predating your earliest lease on file, and dated manual adjustment lines (for example a Rent Board fair-return increase) — everything else is derived, so the ledger, the Rent Roll, and the Year-End Close always tie out, and each year\u2019s registration figure comes from the same computation. <strong>To enter a mid-lease rent increase</strong> (rent changes during a lease, same tenants): open the lease and use “+ Add rent increase” in its Rent schedule — give the effective date and the new rent, and the increase is recorded as a dated change under that lease, with its allowed-increase calculation shown before you save. On the unit page it also appears as its own row in the Lease timeline, under the lease it belongs to, with the new rent and the size of the change. It earns or uses banked rent exactly like a rent change at a new lease, except that no 5% new-tenancy component ever applies mid-lease.</p>'],
+        ['Banked rent', '§§6-234 / 6-235', '<p>Allowable increases you don\u2019t take are <strong>banked in dollars</strong>. Banked rent could not accrue before <strong>2022</strong> \u2014 the ordinance took effect Jan 1, 2021, the first AIP applies to 2022, and the city confirms landlords had no banked rent available until 2022 \u2014 so in this app no year before 2022 earns banked rent, and rent changes before 2022 are baseline history with no earned or used effect. Banked rent <strong>does not expire</strong>, carries across years, and must be <strong>reported at each annual registration</strong>. In this app banked rent is <strong>computed automatically from the lease history</strong> — there are no banked figures to type in. At each rent change the allowance (the AIP for the year of the change, plus 5% of Base Rent on a turnover) is compared with the increase actually taken: the shortfall is earned, any excess uses the balance, and an increase beyond the allowance plus the balance, or beyond the 10% cap, is flagged. A calendar year with no rent change banks that year\u2019s AIP at year-end (from 2022 on \u2014 banked rent did not exist before then). The only banked figures entered by hand are a per-unit \u201cbanked rent carried in\u201d for the balance predating your earliest lease on file, and dated manual adjustment lines (for example a Rent Board fair-return increase) — everything else is derived, so the ledger, the Rent Roll, and the Year-End Close always tie out, and each year\u2019s registration figure comes from the same computation. <strong>To enter a mid-lease rent increase</strong> (rent changes during a lease, same tenants): open the lease and use “+ Add rent increase” in its Rent schedule — give the effective date and the new rent, and the increase is recorded as a dated change under that lease, with its allowed-increase calculation shown before you save. On the unit page it is also shown inside the lease\u2019s own row in the Lease timeline, with its date, the new rent, and the size of the change. It earns or uses banked rent exactly like a rent change at a new lease, except that no 5% new-tenancy component ever applies mid-lease.</p>'],
         ['Rent Board fair return', '§6-234', '<p>An increase beyond the formula requires a Rent Board application, decided <strong>only</strong> under the Maintenance of Net Operating Income (MNOI) method — market-rent and capital-improvement methods are not permitted. The landlord bears the burden of proof. Tenants may appeal an increase to the Rent Board, and tenant unions may file collectively.</p>'],
         ['Increase notices', '§6-236', '<p>Written, signed, and given <strong>at least 90 days</strong> before the effective date. The notice must state: the tenancy start date, the effective date, the new amount, the banked rent remaining unused, and the justification for the increase. <strong>A defective notice is void.</strong> Use the calculator\u2019s notice panel to get the deadline and checklist.</p>'],
         ['Termination & reimbursements', '§6-237', '<p>No-cause termination requires <strong>90 days\u2019 notice</strong>; termination for cause, <strong>7 days</strong>. Short notice triggers a relocation reimbursement: <strong>60–89 days = one month\u2019s rent; 30–59 days = two months\u2019 rent</strong>.</p>'],
