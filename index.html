@@ -1697,9 +1697,9 @@
           entries.push({ lease: l });
         });
         entries.reverse();
-        h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Start</th><th>End</th><th>Tenant</th><th class="r">Rent /mo</th><th>Turnover</th><th class="r">Banked end</th><th>Documents</th><th>Rights</th><th>Status</th></tr></thead><tbody>' +
+        h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Start</th><th>End</th><th>Tenant</th><th class="r">Rent /mo</th><th>Turnover</th><th class="r">Banked end</th><th>Documents</th><th>Status</th></tr></thead><tbody>' +
           entries.map(function (e) {
-            if (e.gap != null) return '<tr class="gaprow"><td colspan="9">Vacant — ' + e.gap + ' day' + (e.gap === 1 ? '' : 's') + ' between ' + fmtDate(e.from) + ' and ' + fmtDate(e.to) + '</td></tr>';
+            if (e.gap != null) return '<tr class="gaprow"><td colspan="8">Vacant — ' + e.gap + ' day' + (e.gap === 1 ? '' : 's') + ' between ' + fmtDate(e.from) + ' and ' + fmtDate(e.to) + '</td></tr>';
             var l = e.lease;
             var t = turnoverForLease(u.id, l);
             var st = leaseCovers(l, todayISO()) ? '<span class="pill green">Current</span>' : (l.startDate > todayISO() ? '<span class="pill blue">Upcoming</span>' : '<span class="pill">Ended</span>');
@@ -1725,7 +1725,6 @@
               '<td class="sub">' + esc(t.label) + '</td>' +
               '<td class="r num">' + money(bankedEnd(l)) + '</td>' +
               '<td>' + docsCellHTML(u, l) + '</td>' +
-              '<td>' + (l.rightsAck ? '<span class="pill green">Ack on file</span>' : (rightsRequiredForLease(l) ? '<span class="pill amber">Ack missing</span>' : '<span class="pill">Not required</span>')) + '</td>' +
               '<td>' + st + '</td></tr>';
           }).join('') + '</tbody></table></div>';
       }
