@@ -1684,7 +1684,7 @@
       h += '</div>';
 
       /* lease timeline */
-      h += '<div class="card"><div class="rowline"><div class="grow"><h3 style="margin:0">Lease timeline</h3><p class="sub" style="margin:.25rem 0 0">Each lease with its real <strong>start and end dates</strong> — leave the end date blank for an ongoing / month-to-month tenancy. <strong>Turnover</strong>, <strong>renewals</strong>, and <strong>vacancy gaps</strong> are inferred from the sequence. <strong>Mid-lease rent changes</strong> are shown inside the lease\u2019s own row, under its starting rent, with the date and size of each change. Select a lease to open its page: terms, rent schedule, and the document checklist for its signing.</p></div><button class="btn primary small" type="button" data-add-lease-page="' + u.id + '">+ Add lease</button></div>';
+      h += '<div class="card"><div class="rowline"><div class="grow"><h3 style="margin:0">Lease timeline</h3><p class="sub" style="margin:.25rem 0 0">Each lease with its real <strong>start and end dates</strong> — leave the end date blank for an ongoing / month-to-month tenancy. <strong>Turnover</strong>, <strong>renewals</strong>, and <strong>vacancy gaps</strong> are inferred from the sequence. <strong>Mid-lease rent changes</strong> are shown inside the lease\u2019s own row, under its starting rent, with the date and size of each change. The <strong>Documents</strong> column calls out any required signing documents still missing for that lease, by name. Select a lease to open its page: terms, rent schedule, and the document checklist for its signing.</p></div><button class="btn primary small" type="button" data-add-lease-page="' + u.id + '">+ Add lease</button></div>';
       if (!ls.length) h += '<div class="empty" style="margin-top:.7rem"><p>No leases yet.</p><p class="sub">Use “+ Add lease” to add the first lease — the form opens on its own page.</p></div>';
       else {
         var asc = leasesForUnit(u.id);
@@ -1697,9 +1697,9 @@
           entries.push({ lease: l });
         });
         entries.reverse();
-        h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Start</th><th>End</th><th>Tenant</th><th class="r">Rent /mo</th><th>Turnover</th><th class="r">Banked end</th><th>Rights</th><th>Status</th></tr></thead><tbody>' +
+        h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Start</th><th>End</th><th>Tenant</th><th class="r">Rent /mo</th><th>Turnover</th><th class="r">Banked end</th><th>Documents</th><th>Rights</th><th>Status</th></tr></thead><tbody>' +
           entries.map(function (e) {
-            if (e.gap != null) return '<tr class="gaprow"><td colspan="8">Vacant — ' + e.gap + ' day' + (e.gap === 1 ? '' : 's') + ' between ' + fmtDate(e.from) + ' and ' + fmtDate(e.to) + '</td></tr>';
+            if (e.gap != null) return '<tr class="gaprow"><td colspan="9">Vacant — ' + e.gap + ' day' + (e.gap === 1 ? '' : 's') + ' between ' + fmtDate(e.from) + ' and ' + fmtDate(e.to) + '</td></tr>';
             var l = e.lease;
             var t = turnoverForLease(u.id, l);
             var st = leaseCovers(l, todayISO()) ? '<span class="pill green">Current</span>' : (l.startDate > todayISO() ? '<span class="pill blue">Upcoming</span>' : '<span class="pill">Ended</span>');
@@ -1724,6 +1724,7 @@
               '<td class="r num">' + rentCell + '</td>' +
               '<td class="sub">' + esc(t.label) + '</td>' +
               '<td class="r num">' + money(bankedEnd(l)) + '</td>' +
+              '<td>' + docsCellHTML(u, l) + '</td>' +
               '<td>' + (l.rightsAck ? '<span class="pill green">Ack on file</span>' : '<span class="pill amber">Ack missing</span>') + '</td>' +
               '<td>' + st + '</td></tr>';
           }).join('') + '</tbody></table></div>';
@@ -2743,6 +2744,19 @@
            value is dropped to an empty list rather than breaking the
            rent-history computation. */
         if (l.rentAdjustments != null && !Array.isArray(l.rentAdjustments)) l.rentAdjustments = [];
+        /* Keep the rights acknowledgement in step wherever it was
+           recorded: the lease form writes rightsAck / rightsAckDate,
+           the document checklist writes checklist.rights. Sync both
+           ways \u2014 filling in only, never unchecking \u2014 so the
+           timeline, the checklist, and the Documents Register can
+           never disagree about whether it is on file. */
+        var rcSync = l.checklist.rights;
+        if (l.rightsAck && !(rcSync && rcSync.done)) {
+          l.checklist.rights = { done: true, givenDate: (rcSync && rcSync.givenDate) || l.rightsAckDate || '', ackDate: (rcSync && rcSync.ackDate) || '', myDocUrl: (rcSync && rcSync.myDocUrl) || '' };
+        } else if (!l.rightsAck && rcSync && rcSync.done) {
+          l.rightsAck = true;
+          if (!l.rightsAckDate && rcSync.givenDate) l.rightsAckDate = rcSync.givenDate;
+        }
       });
       state.docRecords.forEach(function (r) { if (r.myDocUrl == null) r.myDocUrl = ''; });
     }
@@ -2775,6 +2789,24 @@
       list.push(req('radon-pamphlet', 'required', why + ' Give with the radon disclosure.'));
       list.push(req('radon-disclosure', 'required', why));
       return { turnover: t, list: list };
+    }
+    /* Short names for the timeline's missing-documents callout \u2014 the
+       full document names are too long to list in a table row. */
+    var DOC_SHORT = { lease: 'Signed lease', rights: 'Rights document', energy: 'Energy disclosure', 'lead-pamphlet': 'Lead pamphlet', 'lead-disclosure': 'Lead disclosure', smoking: 'Smoking disclosure', 'radon-pamphlet': 'Radon pamphlet', 'radon-disclosure': 'Radon disclosure' };
+    function leaseMissingDocs(u, l) {
+      var info = getLeaseDocRequirements(u, l);
+      var actionable = info.list.filter(function (r) { return r.status === 'required' || r.status === 'conditional'; });
+      var missing = actionable.filter(function (r) { return !checkStateFor(l, r.docId).done; }).map(function (r) {
+        var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0];
+        return DOC_SHORT[r.docId] || (doc ? doc.name : r.docId);
+      });
+      return { missing: missing, total: actionable.length, done: actionable.length - missing.length };
+    }
+    function docsCellHTML(u, l) {
+      var md = leaseMissingDocs(u, l);
+      if (!md.total) return '<span class="pill green">No packet required</span>';
+      if (!md.missing.length) return '<span class="pill green">All ' + md.total + ' docs on file</span>';
+      return '<span class="pill red">' + md.missing.length + ' doc' + (md.missing.length === 1 ? '' : 's') + ' missing</span><br><span class="sub">' + md.missing.map(function (n) { return esc(n); }).join(', ') + '</span>';
     }
     function checkStateFor(l, docId) {
       var c = (l.checklist && l.checklist[docId]) || {};
