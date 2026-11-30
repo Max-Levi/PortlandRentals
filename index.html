@@ -42,7 +42,7 @@
         --blue: #1c4f7c;
         --blue-bg: #e8f0f8;
         --shadow: 0 1px 2px rgba(23, 33, 26, .06), 0 4px 14px rgba(23, 33, 26, .05);
-        --radius: 10px;
+        --radius: 10px; --radius-sm: 8px;
       }
       @media (prefers-color-scheme: dark) {
         :root {
@@ -136,13 +136,13 @@
         }
       }
       /* ---------- color scheme changer ---------- */
-      .scheme-control { display: flex; flex-direction: column; gap: .2rem; flex: none; }
-      .scheme-control > span { font-size: .68rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); line-height: 1; }
-      .scheme-row { display: flex; align-items: center; gap: .4rem; }
-      .scheme-swatches { display: flex; gap: .3rem; align-items: center; }
+      .scheme-control { display: flex; flex-direction: column; gap: .25rem; flex: none; }
+      .scheme-control > span { font-size: .75rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); line-height: 1; }
+      .scheme-row { display: flex; align-items: center; gap: .5rem; }
+      .scheme-swatches { display: flex; gap: .25rem; align-items: center; }
       .scheme-swatch { width: 1.35rem; height: 1.35rem; min-height: 1.35rem; border-radius: 50%; border: 2px solid var(--line-strong); padding: 0; flex: none; }
       .scheme-swatch[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
-      .scheme-select { width: auto; min-height: 2rem; padding: .3rem .5rem; font-size: .86rem; font-weight: 600; }
+      .scheme-select { width: auto; min-height: 2rem; padding: .25rem .5rem; font-size: .875rem; font-weight: 600; }
       @media (max-width: 720px) { .scheme-swatches { display: none; } }
       * { box-sizing: border-box; }
       html { -webkit-text-size-adjust: 100%; }
@@ -166,13 +166,13 @@
         color: var(--ink);
         background: var(--surface);
         border: 1px solid var(--line-strong);
-        border-radius: 7px;
-        padding: .45rem .6rem;
+        border-radius: var(--radius-sm);
+        padding: .5rem .5rem;
         width: 100%;
       }
       input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
       textarea { min-height: 4.5rem; resize: vertical; }
-      label { display: block; font-size: .82rem; font-weight: 600; color: var(--ink-2); margin-bottom: .3rem; }
+      label { display: block; font-size: .875rem; font-weight: 600; color: var(--ink-2); margin-bottom: .25rem; }
       label .hint { font-weight: 400; color: var(--ink-3); }
       .num { font-variant-numeric: tabular-nums; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .94em; }
 
@@ -183,14 +183,14 @@
         border-bottom: 1px solid var(--line);
       }
       .toolbar-in {
-        max-width: 1180px; margin: 0 auto; padding: .55rem 1rem;
-        display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+        max-width: 1180px; margin: 0 auto; padding: .5rem 1rem;
+        display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
       }
-      .brand { display: flex; align-items: center; gap: .55rem; color: var(--brand); flex: none; }
+      .brand { display: flex; align-items: center; gap: .5rem; color: var(--brand); flex: none; }
       .brand .brand-mark { display: block; flex: none; }
       .brand .wordmark {
         font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-        font-weight: 700; font-size: 1.08rem; line-height: 1.15; color: var(--ink); white-space: nowrap;
+        font-weight: 700; font-size: 1.125rem; line-height: 1.15; color: var(--ink); white-space: nowrap;
       }
       @media (max-width: 720px) {
         .brand .wordmark { display: none; }
@@ -198,7 +198,7 @@
       }
       .filechip {
         display: flex; align-items: center; gap: .5rem; min-width: 0;
-        font-size: .9rem; font-weight: 600;
+        font-size: .875rem; font-weight: 600;
       }
       .filechip .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; }
       .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); flex: none; }
@@ -206,16 +206,16 @@
       .dot.clean { background: var(--brand); }
       .toolbar .spacer { flex: 1; }
       .btn {
-        display: inline-flex; align-items: center; gap: .45rem;
+        display: inline-flex; align-items: center; gap: .5rem;
         border: 1px solid var(--line-strong); background: var(--surface);
-        color: var(--ink); border-radius: 8px; padding: .42rem .8rem;
-        font-weight: 600; font-size: .9rem; white-space: nowrap;
+        color: var(--ink); border-radius: var(--radius-sm); padding: .5rem .75rem;
+        font-weight: 600; font-size: .875rem; white-space: nowrap;
       }
       .btn:hover { border-color: var(--ink-3); }
       .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
       .btn.primary:hover { filter: brightness(1.07); }
       .btn.danger { color: var(--red); border-color: var(--red-line); }
-      .btn.small { padding: .25rem .6rem; font-size: .84rem; min-height: 2rem; }
+      .btn.small { padding: .25rem .5rem; font-size: .875rem; min-height: 2rem; }
       .btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
       .btn.ghost:hover { color: var(--ink); border-color: var(--line); }
       .btn svg { flex: none; }
@@ -228,13 +228,13 @@
       .tabs::-webkit-scrollbar { display: none; }
       .tab {
         border: 0; background: transparent; color: var(--ink-2);
-        padding: .6rem .8rem; font-weight: 600; font-size: .93rem;
+        padding: .5rem .75rem; font-weight: 600; font-size: .875rem;
         border-bottom: 3px solid transparent; white-space: nowrap; min-height: 2.75rem;
       }
       .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brand); }
       .tab:hover { color: var(--ink); }
 
-      main { max-width: 1180px; margin: 0 auto; padding: 1.1rem 1rem 3.5rem; }
+      main { max-width: 1180px; margin: 0 auto; padding: 1rem 1rem 3.5rem; }
       .view { display: none; }
       .view.active { display: block; }
 
@@ -242,11 +242,11 @@
       .card {
         background: var(--surface); border: 1px solid var(--line);
         border-radius: var(--radius); box-shadow: var(--shadow);
-        padding: 1rem 1.1rem; margin-bottom: 1rem;
+        padding: 1rem 1rem; margin-bottom: 1rem;
       }
-      .card h2 { margin: 0 0 .35rem; font-size: 1.28rem; }
-      .card h3 { margin: 0 0 .35rem; font-size: 1.05rem; }
-      .sub { color: var(--ink-2); font-size: .92rem; }
+      .card h2 { margin: 0 0 .25rem; font-size: 1.25rem; }
+      .card h3 { margin: 0 0 .25rem; font-size: 1.125rem; }
+      .sub { color: var(--ink-2); font-size: .875rem; }
       .muted { color: var(--ink-3); }
       .grid { display: grid; gap: 1rem; }
       .grid.c2 { grid-template-columns: 1fr 1fr; }
@@ -254,12 +254,12 @@
       .grid.c4 { grid-template-columns: repeat(4, 1fr); }
       @media (max-width: 900px) { .grid.c4 { grid-template-columns: 1fr 1fr; } .grid.c3 { grid-template-columns: 1fr 1fr; } }
       @media (max-width: 640px) { .grid.c2, .grid.c3, .grid.c4 { grid-template-columns: 1fr; } }
-      .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .85rem 1rem; box-shadow: var(--shadow); }
-      .stat .k { font-size: .8rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
-      .stat .v { font-size: 1.55rem; font-weight: 700; margin-top: .15rem; }
-      .stat .n { font-size: .85rem; color: var(--ink-2); }
+      .stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem 1rem; box-shadow: var(--shadow); }
+      .stat .k { font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+      .stat .v { font-size: 1.5rem; font-weight: 700; margin-top: .15rem; }
+      .stat .n { font-size: .875rem; color: var(--ink-2); }
 
-      .alert { border: 1px solid; border-radius: var(--radius); padding: .8rem 1rem; margin-bottom: .7rem; display: flex; gap: .7rem; align-items: flex-start; }
+      .alert { border: 1px solid; border-radius: var(--radius); padding: .75rem 1rem; margin-bottom: .75rem; display: flex; gap: .75rem; align-items: flex-start; }
       .alert svg { flex: none; margin-top: .15rem; }
       .alert.red { background: var(--red-bg); border-color: var(--red-line); color: var(--ink); }
       .alert.amber { background: var(--amber-bg); border-color: var(--amber-line); }
@@ -268,113 +268,114 @@
       .alert p { margin: 0; }
       .alert .t { font-weight: 700; }
 
-      .pill { display: inline-block; font-size: .76rem; font-weight: 700; padding: .12rem .55rem; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--ink-2); vertical-align: middle; }
+      .quietlabel { font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+      .pill { display: inline-block; font-size: .75rem; font-weight: 700; padding: .12rem .5rem; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--ink-2); vertical-align: middle; }
       .pill.green { background: var(--brand-soft); border-color: transparent; color: var(--ink); }
       .pill.amber { background: var(--amber-bg); border-color: var(--amber-line); color: var(--ink); }
       .pill.red { background: var(--red-bg); border-color: var(--red-line); color: var(--ink); }
       .pill.blue { background: var(--blue-bg); border-color: transparent; color: var(--ink); }
 
-      .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem .9rem; }
+      .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem 1rem; }
       .form-grid .span2 { grid-column: span 2; }
       .form-grid .span3 { grid-column: span 3; }
       @media (max-width: 760px) { .form-grid { grid-template-columns: 1fr 1fr; } .form-grid .span3 { grid-column: span 2; } }
       @media (max-width: 480px) { .form-grid { grid-template-columns: 1fr; } .form-grid .span2, .form-grid .span3 { grid-column: span 1; } }
-      .form-actions { display: flex; gap: .55rem; flex-wrap: wrap; margin-top: .9rem; align-items: center; }
-      .check { display: flex; gap: .55rem; align-items: flex-start; padding: .35rem 0; }
+      .form-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; align-items: center; }
+      .check { display: flex; gap: .5rem; align-items: flex-start; padding: .25rem 0; }
       .check input { width: 1.15rem; height: 1.15rem; margin-top: .15rem; flex: none; accent-color: var(--brand); }
-      .check span { font-size: .93rem; }
+      .check span { font-size: .875rem; }
       .check small { display: block; color: var(--ink-3); }
 
-      table.ledger { width: 100%; border-collapse: collapse; font-size: .92rem; }
-      table.ledger th { text-align: left; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); padding: .45rem .5rem; border-bottom: 2px solid var(--line-strong); }
+      table.ledger { width: 100%; border-collapse: collapse; font-size: .875rem; }
+      table.ledger th { text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); padding: .5rem .5rem; border-bottom: 2px solid var(--line-strong); }
       table.ledger td { padding: .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
       table.ledger td.r, table.ledger th.r { text-align: right; }
       .tablewrap { overflow-x: auto; }
 
-      .rowline { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+      .rowline { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
       .rowline .grow { flex: 1; min-width: 0; }
       .divider { border: 0; border-top: 1px solid var(--line); margin: 1rem 0; }
-      .empty { border: 1.5px dashed var(--line-strong); border-radius: var(--radius); padding: 1.2rem; text-align: center; color: var(--ink-2); background: var(--surface-2); }
-      .empty p { margin: .2rem 0 .7rem; }
+      .empty { border: 1.5px dashed var(--line-strong); border-radius: var(--radius); padding: 1.25rem; text-align: center; color: var(--ink-2); background: var(--surface-2); }
+      .empty p { margin: .25rem 0 .75rem; }
 
-      .prop-head { display: flex; gap: .7rem; align-items: flex-start; flex-wrap: wrap; }
-      .unit-list { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+      .prop-head { display: flex; gap: .75rem; align-items: flex-start; flex-wrap: wrap; }
+      .unit-list { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
       .unit-chip {
-        border: 1px solid var(--line-strong); background: var(--surface); border-radius: 8px;
+        border: 1px solid var(--line-strong); background: var(--surface); border-radius: var(--radius-sm);
         padding: .5rem .75rem; font-weight: 600; text-align: left; min-height: 2.75rem;
       }
       .unit-chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
-      .unit-chip small { display: block; font-weight: 400; opacity: .85; font-size: .78rem; }
+      .unit-chip small { display: block; font-weight: 400; opacity: .85; font-size: .75rem; }
 
-      .yearcard { border: 1px solid var(--line); border-radius: var(--radius); padding: .85rem 1rem; margin-bottom: .7rem; background: var(--surface); }
-      .yearcard .yh { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; }
-      .yearcard .yh .yr { font-size: 1.2rem; font-weight: 700; font-family: "Iowan Old Style", Palatino, Georgia, serif; }
-      .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .45rem .9rem; margin-top: .55rem; }
-      .kv div .k { font-size: .74rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); font-weight: 700; }
-      .kv div .val { font-size: .93rem; }
+      .yearcard { border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem 1rem; margin-bottom: .75rem; background: var(--surface); }
+      .yearcard .yh { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+      .yearcard .yh .yr { font-size: 1.25rem; font-weight: 700; font-family: "Iowan Old Style", Palatino, Georgia, serif; }
+      .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .5rem 1rem; margin-top: .5rem; }
+      .kv div .k { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); font-weight: 700; }
+      .kv div .val { font-size: .875rem; }
 
       .result-box { border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 1rem; background: var(--surface-2); }
-      .result-box .big { font-size: 1.7rem; font-weight: 700; }
-      .calc-line { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem 0; border-bottom: 1px dotted var(--line-strong); }
+      .result-box .big { font-size: 1.75rem; font-weight: 700; }
+      .calc-line { display: flex; justify-content: space-between; gap: 1rem; padding: .25rem 0; border-bottom: 1px dotted var(--line-strong); }
       .calc-line:last-child { border-bottom: 0; }
       .calc-line .amt { font-variant-numeric: tabular-nums; font-family: ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; }
 
-      details.rule { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); margin-bottom: .6rem; box-shadow: var(--shadow); }
-      details.rule summary { padding: .8rem 1rem; font-weight: 700; cursor: pointer; list-style: none; display: flex; gap: .6rem; align-items: baseline; min-height: 2.75rem; }
+      details.rule { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); margin-bottom: .5rem; box-shadow: var(--shadow); }
+      details.rule summary { padding: .75rem 1rem; font-weight: 700; cursor: pointer; list-style: none; display: flex; gap: .5rem; align-items: baseline; min-height: 2.75rem; }
       details.rule summary::-webkit-details-marker { display: none; }
-      details.rule summary .cite { font-size: .78rem; color: var(--brand); font-weight: 700; white-space: nowrap; }
-      details.rule .body { padding: 0 1rem 1rem; color: var(--ink-2); font-size: .94rem; }
-      details.rule .body p { margin: .45rem 0; }
-      details.rule .body ul { margin: .4rem 0; padding-left: 1.2rem; }
+      details.rule summary .cite { font-size: .75rem; color: var(--brand); font-weight: 700; white-space: nowrap; }
+      details.rule .body { padding: 0 1rem 1rem; color: var(--ink-2); font-size: .875rem; }
+      details.rule .body p { margin: .5rem 0; }
+      details.rule .body ul { margin: .5rem 0; padding-left: 1.25rem; }
       details.rule .body li { margin: .25rem 0; }
       details.rule .body strong { color: var(--ink); }
 
-      .task { display: flex; gap: .7rem; align-items: flex-start; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+      .task { display: flex; gap: .75rem; align-items: flex-start; padding: .75rem 0; border-bottom: 1px solid var(--line); }
       .task:last-child { border-bottom: 0; }
-      .task input[type="checkbox"] { width: 1.2rem; height: 1.2rem; margin-top: .2rem; accent-color: var(--brand); flex: none; }
+      .task input[type="checkbox"] { width: 1.2rem; height: 1.2rem; margin-top: .25rem; accent-color: var(--brand); flex: none; }
       .task .done-t { text-decoration: line-through; color: var(--ink-3); }
 
-      dialog.modal { border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); max-width: 30rem; width: calc(100vw - 2rem); padding: 1.2rem; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+      dialog.modal { border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); max-width: 30rem; width: calc(100vw - 2rem); padding: 1.25rem; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
       dialog.modal::backdrop { background: rgba(10, 15, 11, .5); }
       dialog.modal h3 { margin-top: 0; }
 
       #toast {
         position: fixed; left: 50%; bottom: 1.1rem; transform: translateX(-50%) translateY(20px);
-        background: var(--ink); color: var(--bg); padding: .65rem 1.05rem; border-radius: 999px;
-        font-size: .9rem; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+        background: var(--ink); color: var(--bg); padding: .75rem 1rem; border-radius: 999px;
+        font-size: .875rem; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
         z-index: 90; max-width: calc(100vw - 2rem); text-align: center;
       }
       #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-      .doccheck { border:1px solid var(--line); border-radius:8px; padding:.65rem .75rem; margin-bottom:.5rem; background:var(--surface-2); }
+      .doccheck { border:1px solid var(--line); border-radius: var(--radius-sm); padding:.75rem .75rem; margin-bottom:.5rem; background:var(--surface-2); }
       .doccheck.done { border-color:var(--brand); background:var(--brand-soft); }
       .doccheck.cond { border-style:dashed; }
-      .doccheck .dc-head { display:flex; gap:.6rem; align-items:flex-start; }
+      .doccheck .dc-head { display:flex; gap:.5rem; align-items:flex-start; }
       .doccheck input[type="checkbox"] { width:1.2rem; height:1.2rem; margin-top:.15rem; accent-color:var(--brand); flex:none; }
-      .linkrow { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin-top:.45rem; font-size:.86rem; }
-      .linktag { font-size:.72rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:.12rem .45rem; border-radius:999px; border:1px solid var(--line-strong); color:var(--ink-2); white-space:nowrap; }
+      .linkrow { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; margin-top:.5rem; font-size:.875rem; }
+      .linktag { font-size:.75rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; padding:.12rem .5rem; border-radius:999px; border:1px solid var(--line-strong); color:var(--ink-2); white-space:nowrap; }
       .linktag.official { background:var(--blue-bg); border-color:transparent; }
       .linktag.mine { background:var(--amber-bg); border-color:var(--amber-line); }
-      .mydoc-form { display:flex; gap:.45rem; flex-wrap:wrap; margin-top:.5rem; padding:.55rem; border:1px solid var(--amber-line); background:var(--amber-bg); border-radius:8px; }
+      .mydoc-form { display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.5rem; padding:.5rem; border:1px solid var(--amber-line); background:var(--amber-bg); border-radius: var(--radius-sm); }
       .mydoc-form.highlight { outline:2px solid var(--brand); outline-offset:1px; }
       .mydoc-form input { flex:1; min-width:200px; background:var(--surface); }
-      .hint-err { color:var(--red); font-size:.82rem; font-weight:600; }
-      .notreq { font-size:.88rem; color:var(--ink-2); padding:.3rem 0; border-bottom:1px dotted var(--line); }
+      .hint-err { color:var(--red); font-size:.875rem; font-weight:600; }
+      .notreq { font-size:.875rem; color:var(--ink-2); padding:.25rem 0; border-bottom:1px dotted var(--line); }
       .notreq:last-child { border-bottom:0; }
       .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
       /* ---------- ledger redesign ---------- */
       table.ledger.zebra tbody tr:nth-child(even) { background: var(--surface-2); }
       table.ledger tbody tr.clickable { cursor: pointer; }
       table.ledger tbody tr.clickable:hover { background: var(--brand-soft); }
-      table.ledger tfoot tr.totals td { font-weight: 700; border-top: 3px double var(--line-strong); border-bottom: 0; padding-top: .55rem; }
+      table.ledger tfoot tr.totals td { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-size: 1.125rem; font-weight: 700; border-top: 3px double var(--line-strong); border-bottom: 0; padding-top: .5rem; }
       table.ledger th.sortable:hover { color: var(--ink); }
       .tablewrap.sticky { max-height: 72vh; overflow: auto; }
       .tablewrap.sticky thead th { position: sticky; top: 0; background: var(--surface); z-index: 2; }
-      .crumbs { display: flex; align-items: center; gap: .25rem; flex-wrap: wrap; margin-bottom: .8rem; }
+      .crumbs { display: flex; align-items: center; gap: .25rem; flex-wrap: wrap; margin-bottom: .75rem; }
       .crumbs .sep { color: var(--ink-3); font-weight: 700; }
-      .crumbs .cur { font-weight: 700; padding: .25rem .4rem; }
-      table.terms { width: 100%; border-collapse: collapse; font-size: .93rem; }
-      table.terms th { text-align: left; width: 34%; color: var(--ink-2); font-weight: 600; padding: .45rem .6rem .45rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-      table.terms td { padding: .45rem 0; border-bottom: 1px solid var(--line); }
+      .crumbs .cur { font-weight: 700; padding: .25rem .5rem; }
+      table.terms { width: 100%; border-collapse: collapse; font-size: .875rem; }
+      table.terms th { text-align: left; width: 34%; color: var(--ink-2); font-weight: 600; padding: .5rem .5rem .5rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+      table.terms td { padding: .5rem 0; border-bottom: 1px solid var(--line); }
       tr.gaprow td { color: var(--amber); font-weight: 600; background: var(--amber-bg); }
       @media print {
         /* Print always in the default ink-friendly Ledger Green palette, whatever scheme is on screen. */
@@ -394,7 +395,7 @@
         .tablewrap, .tablewrap.sticky { overflow: visible; max-height: none; }
         a { color: inherit; text-decoration: none; }
       }
-      footer.foot { max-width: 1180px; margin: 0 auto; padding: 0 1rem 2.5rem; color: var(--ink-3); font-size: .85rem; }
+      footer.foot { max-width: 1180px; margin: 0 auto; padding: 0 1rem 2.5rem; color: var(--ink-3); font-size: .875rem; }
       footer.foot a { color: var(--brand); }
       a { color: var(--brand); }
     </style>
@@ -1069,12 +1070,12 @@
       var rows = rentRollRows();
       var totRent = 0, totBanked = 0;
       rows.forEach(function (r) { if (r.rent != null) totRent += r.rent; if (r.banked != null) totBanked += r.banked; });
-      var h = '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Rent Roll</h2><p class="sub" style="margin:.2rem 0 0">One row per unit, as of the date shown — tenant and rent come from the lease covering that date. Select a row to open the unit page.</p></div>' +
+      var h = '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Rent Roll</h2><p class="sub" style="margin:.25rem 0 0">One row per unit, as of the date shown — tenant and rent come from the lease covering that date. Select a row to open the unit page.</p></div>' +
         '<label style="margin:0">As of <input type="date" id="rrDate" value="' + esc(d) + '" style="width:auto"></label>' +
         '<button class="btn small" type="button" id="rrToday">Today</button></div>';
-      if (!rows.length) h += '<div class="empty" style="margin-top:.8rem"><p>No units yet. Add properties and units under the Properties &amp; Leases tab.</p></div>';
+      if (!rows.length) h += '<div class="empty" style="margin-top:.75rem"><p>No units yet. Add properties and units under the Properties &amp; Leases tab.</p></div>';
       else {
-        h += '<div class="tablewrap sticky" style="margin-top:.7rem"><table class="ledger zebra"><thead><tr>' +
+        h += '<div class="tablewrap sticky" style="margin-top:.75rem"><table class="ledger zebra"><thead><tr>' +
           thSort('rr-sort', 'unit', 'Unit', ui.sortRR, false) +
           thSort('rr-sort', 'tenant', 'Tenant', ui.sortRR, false) +
           '<th>Lease dates</th>' +
@@ -1083,7 +1084,7 @@
           thSort('rr-sort', 'banked', 'Banked balance', ui.sortRR, true) +
           '<th>Next increase</th></tr></thead><tbody>' +
           rows.map(function (r) {
-            return '<tr class="clickable" data-goto-unit="' + r.unit.id + '" title="Open unit page"><td><strong>' + esc(r.propName + ' · Unit ' + r.label) + '</strong>' + (r.unit.exempt ? '<br><span class="pill blue">Exempt</span>' : '') + '</td>' +
+            return '<tr class="clickable" data-goto-unit="' + r.unit.id + '" title="Open unit page"><td><strong>' + esc(r.propName + ' · Unit ' + r.label) + '</strong>' + (r.unit.exempt ? '<br><span class="quietlabel">Exempt</span>' : '') + '</td>' +
               '<td>' + (r.lease ? esc(r.tenant) : '<span class="muted">— vacant —</span>') + '</td>' +
               '<td class="sub">' + (r.lease ? fmtDate(r.lease.startDate) + ' → ' + (r.lease.endDate ? fmtDate(r.lease.endDate) : 'ongoing') : '—') + '</td>' +
               '<td class="r num">' + money(r.rent) + '</td>' +
@@ -1133,17 +1134,17 @@
         else { va = a.leaseStart || ''; vb = b.leaseStart || ''; }
         return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
       });
-      var h = '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Documents Register</h2><p class="sub" style="margin:.2rem 0 0">Every required document from every lease in one register. Outstanding items age from the lease start date, like an A/R aging report. Select a row to open the lease page.</p></div></div>' +
-        '<div class="rowline" style="margin-top:.6rem"><span class="pill ' + (out.length ? 'amber' : 'green') + '">' + out.length + ' outstanding</span>' +
+      var h = '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Documents Register</h2><p class="sub" style="margin:.25rem 0 0">Every required document from every lease in one register. Outstanding items age from the lease start date, like an A/R aging report. Select a row to open the lease page.</p></div></div>' +
+        '<div class="rowline" style="margin-top:.5rem"><span class="pill ' + (out.length ? 'amber' : 'green') + '">' + out.length + ' outstanding</span>' +
         '<span class="pill">Current (≤30 days): ' + outCur + '</span>' +
         '<span class="pill ' + (out30 ? 'red' : '') + '">30+ days outstanding: ' + out30 + '</span>' +
         '<span class="pill green">' + doneCount + ' completed</span><span style="flex:1"></span>' +
         '<label style="margin:0">Status <select id="regStatusFilter" style="width:auto"><option value="all"' + (fs === 'all' ? ' selected' : '') + '>All</option><option value="outstanding"' + (fs === 'outstanding' ? ' selected' : '') + '>Outstanding</option><option value="done"' + (fs === 'done' ? ' selected' : '') + '>Completed</option></select></label>' +
         '<label style="margin:0">Aging <select id="regAgingFilter" style="width:auto"><option value="all"' + (fa === 'all' ? ' selected' : '') + '>All</option><option value="current"' + (fa === 'current' ? ' selected' : '') + '>Current (≤30 days)</option><option value="over30"' + (fa === 'over30' ? ' selected' : '') + '>30+ days</option></select></label></div>';
-      if (!rows.length) h += '<div class="empty" style="margin-top:.8rem"><p>No leases on file yet, so the register is empty. Add leases under Properties &amp; Leases and every required signing document will appear here.</p></div>';
-      else if (!shown.length) h += '<div class="empty" style="margin-top:.8rem"><p>Nothing matches the current filters.</p></div>';
+      if (!rows.length) h += '<div class="empty" style="margin-top:.75rem"><p>No leases on file yet, so the register is empty. Add leases under Properties &amp; Leases and every required signing document will appear here.</p></div>';
+      else if (!shown.length) h += '<div class="empty" style="margin-top:.75rem"><p>Nothing matches the current filters.</p></div>';
       else {
-        h += '<div class="tablewrap sticky" style="margin-top:.7rem"><table class="ledger zebra"><thead><tr>' +
+        h += '<div class="tablewrap sticky" style="margin-top:.75rem"><table class="ledger zebra"><thead><tr>' +
           thSort('reg-sort', 'lease', 'Lease', ui.sortReg, false) +
           thSort('reg-sort', 'doc', 'Document', ui.sortReg, false) +
           '<th>Why required</th>' +
@@ -1211,20 +1212,20 @@
           '<td class="r num">' + money(ending) + '</td>' +
           '<td>' + (reg && reg.filed ? '<span class="pill green">Filed</span> ' + money(num(reg.fee) != null ? num(reg.fee) : 55) : '<span class="pill amber">Not filed</span>') + '</td></tr>';
       }).join('');
-      var h = '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Year-End Close — ' + yr + '</h2><p class="sub" style="margin:.2rem 0 0">Trial-balance style summary, derived entirely from the leases — nothing here is typed in per year. Rent charged is prorated by the days each lease covered in the year.</p></div>' +
+      var h = '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Year-End Close — ' + yr + '</h2><p class="sub" style="margin:.25rem 0 0">Trial-balance style summary, derived entirely from the leases — nothing here is typed in per year. Rent charged is prorated by the days each lease covered in the year.</p></div>' +
         '<label style="margin:0">Year <select id="closeYearSel" style="width:auto">' + years.map(function (y) { return '<option value="' + y + '"' + (yr === y ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select></label></div>';
-      if (!state.units.length) h += '<div class="empty" style="margin-top:.8rem"><p>No units yet.</p></div>';
-      else h += '<div class="tablewrap" style="margin-top:.7rem"><table class="ledger zebra"><thead><tr><th>Unit</th><th class="r">Rent charged</th><th class="r">AIP allowed</th><th class="r">Banked earned</th><th class="r">Banked used</th><th class="r">Banked ending</th><th>Registration</th></tr></thead><tbody>' + rowsHtml + '</tbody>' +
+      if (!state.units.length) h += '<div class="empty" style="margin-top:.75rem"><p>No units yet.</p></div>';
+      else h += '<div class="tablewrap" style="margin-top:.75rem"><table class="ledger zebra"><thead><tr><th>Unit</th><th class="r">Rent charged</th><th class="r">AIP allowed</th><th class="r">Banked earned</th><th class="r">Banked used</th><th class="r">Banked ending</th><th>Registration</th></tr></thead><tbody>' + rowsHtml + '</tbody>' +
         '<tfoot><tr class="totals"><td>Totals</td><td class="r num">' + money(tot.rent) + '</td><td class="r num">' + money(tot.aip) + '</td><td class="r num">' + money(tot.earned) + '</td><td class="r num">' + money(tot.used) + '</td><td></td><td class="num">Fees ' + money(tot.fees) + '</td></tr></tfoot></table></div>' +
         '<p class="sub" style="margin:.5rem 0 0">AIP allowed is the dollar AIP component on the rent of the lease in effect for the year (AIP ' + pct(aipFor(yr)) + '). Banked earned / used are computed from the lease history for ' + yr + ' — rent changes measured against their allowance, year-end accruals for years with no increase, and any manual adjustment lines (see each unit\u2019s banked rent ledger); banked ending is the computed balance at year-end. Per-unit detail lives under Properties → unit → Registration history.</p>';
       h += '</div>';
       var evs = journalEvents();
       var f = ui.journalFilter || 'all';
       var shownEvs = evs.filter(function (e) { return f === 'all' || e.type === f; });
-      h += '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Journal</h2><p class="sub" style="margin:.2rem 0 0">Every dated event across all properties, newest first — the audit trail. Select a row to open the unit.</p></div>' +
+      h += '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Journal</h2><p class="sub" style="margin:.25rem 0 0">Every dated event across all properties, newest first — the audit trail. Select a row to open the unit.</p></div>' +
         '<label style="margin:0">Show <select id="journalFilter" style="width:auto"><option value="all"' + (f === 'all' ? ' selected' : '') + '>All events</option><option value="lease"' + (f === 'lease' ? ' selected' : '') + '>Leases signed</option><option value="increase"' + (f === 'increase' ? ' selected' : '') + '>Notices &amp; increases</option><option value="registration"' + (f === 'registration' ? ' selected' : '') + '>Registrations</option><option value="document"' + (f === 'document' ? ' selected' : '') + '>Documents</option></select></label></div>';
-      if (!shownEvs.length) h += '<div class="empty" style="margin-top:.8rem"><p>No events recorded' + (f !== 'all' ? ' of this type' : '') + ' yet.</p></div>';
-      else h += '<div class="tablewrap sticky" style="margin-top:.7rem"><table class="ledger zebra"><thead><tr><th>Date</th><th>Unit</th><th>Event</th><th>Detail</th></tr></thead><tbody>' +
+      if (!shownEvs.length) h += '<div class="empty" style="margin-top:.75rem"><p>No events recorded' + (f !== 'all' ? ' of this type' : '') + ' yet.</p></div>';
+      else h += '<div class="tablewrap sticky" style="margin-top:.75rem"><table class="ledger zebra"><thead><tr><th>Date</th><th>Unit</th><th>Event</th><th>Detail</th></tr></thead><tbody>' +
         shownEvs.map(function (e) { return '<tr' + (e.unitId ? ' class="clickable" data-goto-unit="' + e.unitId + '"' : '') + '><td class="num" style="white-space:nowrap">' + fmtDate(e.date) + '</td><td>' + esc(e.where) + '</td><td><strong>' + esc(e.event) + '</strong></td><td class="sub">' + esc(e.detail) + '</td></tr>'; }).join('') +
         '</tbody></table></div>';
       h += '</div>';
@@ -1378,10 +1379,10 @@
         var units = state.units.filter(function (u) { return u.propertyId === p.id; });
         var regDue = 0;
         units.forEach(function (u) { if (leasesForUnit(u.id).length && !regFiled(u.id, cy)) regDue++; });
-        h += '<div class="prop-head" style="padding:.55rem 0;border-bottom:1px solid var(--line)">' +
-          '<div class="grow"><div style="font-weight:700;font-size:1.05rem">' + esc(p.name) + '</div>' +
+        h += '<div class="prop-head" style="padding:.5rem 0;border-bottom:1px solid var(--line)">' +
+          '<div class="grow"><div style="font-weight:700;font-size:1.125rem">' + esc(p.name) + '</div>' +
           '<div class="sub">' + esc([p.address, p.city, p.state, p.zip].filter(Boolean).join(', ')) + '</div></div>' +
-          '<span class="pill">' + units.length + ' unit' + (units.length === 1 ? '' : 's') + '</span>' +
+          '<span class="quietlabel">' + units.length + ' unit' + (units.length === 1 ? '' : 's') + '</span>' +
           (units.length ? '<span class="pill ' + (regDue ? 'amber' : 'green') + '">' + (regDue ? regDue + ' registration' + (regDue === 1 ? '' : 's') + ' outstanding for ' + cy : cy + ' registration filed') + '</span>' : '') +
           '<button class="btn small" type="button" data-goto="units">Open</button></div>';
       });
@@ -1431,7 +1432,7 @@
       return h + '</nav>';
     }
     function propEditFormHTML(p) {
-      return '<form data-prop-form="' + p.id + '" style="margin-top:.9rem"><div class="form-grid">' +
+      return '<form data-prop-form="' + p.id + '" style="margin-top:1rem"><div class="form-grid">' +
         '<div><label>Property name</label><input name="name" value="' + esc(p.name) + '" required></div>' +
         '<div><label>Street address</label><input name="address" value="' + esc(p.address) + '"></div>' +
         '<div><label>City</label><input name="city" value="' + esc(p.city) + '"></div>' +
@@ -1458,7 +1459,7 @@
         '</div><div class="form-actions"><button class="btn primary" type="submit">Add unit</button><button class="btn" type="button" data-form-cancel>Cancel</button></div></form>';
     }
     function unitEditFormHTML(u) {
-      return '<form data-unit-form="' + u.id + '" style="margin-top:.9rem"><div class="form-grid">' +
+      return '<form data-unit-form="' + u.id + '" style="margin-top:1rem"><div class="form-grid">' +
         '<div><label>Unit label</label><input name="label" value="' + esc(u.label) + '" required></div>' +
         '<div><label>Bedrooms</label><input name="beds" type="number" min="0" step="1" value="' + esc(u.beds) + '"></div>' +
         '<div><label>Bathrooms</label><input name="baths" type="number" min="0" step="0.5" value="' + esc(u.baths) + '"></div>' +
@@ -1564,7 +1565,7 @@
       var h = formCrumbsHTML(trail, isNew ? 'Rent increase' : 'Edit rent increase');
       h += '<div class="card"><h2>' + (isNew ? 'Add a mid-lease rent increase' : 'Edit mid-lease rent increase') + ' — Unit ' + esc(u.label) + '</h2>' +
         '<p class="sub">Lease of ' + esc(l.tenant || 'Tenant not recorded') + ', ' + fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + ', starting rent <strong class="num">' + money(num(l.rent)) + '/mo</strong>. A mid-lease increase keeps the same tenants, so there is <strong>no 5% new-tenancy component</strong> — the panel below works out what §6-234 allows at the effective date: the AIP for that year on the rent currently in effect, plus banked rent, capped at 10%. Saving returns you to the lease page; the increase appears in the rent schedule, its earned/used effect appears in the unit\u2019s banked rent ledger, and the journal records it — all computed, nothing else to enter.</p>' +
-        '<form data-rent-inc-form="' + l.id + '" data-adj-id="' + esc(adj.id || '') + '" style="margin-top:.9rem"><div class="form-grid">' +
+        '<form data-rent-inc-form="' + l.id + '" data-adj-id="' + esc(adj.id || '') + '" style="margin-top:1rem"><div class="form-grid">' +
         '<div><label>Effective date <span class="hint">— the day the new rent takes effect; must fall within this lease</span></label><input name="date" type="date" value="' + esc(adj.date || '') + '" required></div>' +
         '<div><label>New rent ($/mo)</label><input name="rent" type="number" min="0" step="0.01" value="' + esc(adj.rent == null ? '' : adj.rent) + '" required></div>' +
         '<div><label>Notice date <span class="hint">— optional; an increase notice must be given at least 90 days before the effective date</span></label><input name="noticeDate" type="date" value="' + esc(adj.noticeDate || '') + '"></div>' +
@@ -1577,7 +1578,7 @@
     function propertiesPageHTML() {
       var cy = new Date().getFullYear();
       var h = '<div class="card"><div class="rowline"><div class="grow"><h2 style="margin:0">Properties</h2><p class="sub" style="margin:.25rem 0 0">Select a property to open it, then a unit, then a lease — each level is its own page, with a breadcrumb at the top to walk back up. Figures below are as of today.</p></div><button class="btn primary" type="button" data-add-property>+ Add property</button></div>';
-      if (!state.properties.length) h += '<div class="empty" style="margin-top:.7rem"><p>No properties yet.</p><p class="sub">Use “+ Add property” to create your first property — the form opens on its own page.</p></div>';
+      if (!state.properties.length) h += '<div class="empty" style="margin-top:.75rem"><p>No properties yet.</p><p class="sub">Use “+ Add property” to create your first property — the form opens on its own page.</p></div>';
       else {
         var totRent = 0, totBanked = 0;
         var rows = state.properties.map(function (p) {
@@ -1587,9 +1588,9 @@
           totRent += rent; totBanked += banked;
           return { p: p, units: units.length, rent: rent, banked: banked, regDue: regDue };
         });
-        h += '<div class="tablewrap" style="margin-top:.6rem"><table class="ledger zebra"><thead><tr><th>Property</th><th>Address</th><th class="r">Units</th><th class="r">Monthly rent</th><th class="r">Banked total</th><th>' + cy + ' registration</th></tr></thead><tbody>' +
+        h += '<div class="tablewrap" style="margin-top:.5rem"><table class="ledger zebra"><thead><tr><th>Property</th><th>Address</th><th class="r">Units</th><th class="r">Monthly rent</th><th class="r">Banked total</th><th>' + cy + ' registration</th></tr></thead><tbody>' +
           rows.map(function (r) {
-            return '<tr class="clickable" data-nav-prop="' + r.p.id + '" title="Open property page"><td><strong>' + esc(r.p.name) + '</strong>' + (r.p.pre1978 === 'yes' ? '<br><span class="pill">Pre-1978 — lead docs</span>' : '') + '</td><td class="sub">' + esc([r.p.address, r.p.city, r.p.state, r.p.zip].filter(Boolean).join(', ')) + '</td><td class="r num">' + r.units + '</td><td class="r num">' + money(r.rent) + '</td><td class="r num">' + money(r.banked) + '</td><td>' + (r.units ? (r.regDue ? '<span class="pill amber">' + r.regDue + ' outstanding</span>' : '<span class="pill green">Filed</span>') : '<span class="muted">—</span>') + '</td></tr>';
+            return '<tr class="clickable" data-nav-prop="' + r.p.id + '" title="Open property page"><td><strong>' + esc(r.p.name) + '</strong>' + (r.p.pre1978 === 'yes' ? '<br><span class="quietlabel">Pre-1978 — lead docs</span>' : '') + '</td><td class="sub">' + esc([r.p.address, r.p.city, r.p.state, r.p.zip].filter(Boolean).join(', ')) + '</td><td class="r num">' + r.units + '</td><td class="r num">' + money(r.rent) + '</td><td class="r num">' + money(r.banked) + '</td><td>' + (r.units ? (r.regDue ? '<span class="pill amber">' + r.regDue + ' outstanding</span>' : '<span class="pill green">Filed</span>') : '<span class="muted">—</span>') + '</td></tr>';
           }).join('') +
           '</tbody><tfoot><tr class="totals"><td colspan="3">Totals</td><td class="r num">' + money(totRent) + '</td><td class="r num">' + money(totBanked) + '</td><td></td></tr></tfoot></table></div>';
       }
@@ -1599,7 +1600,7 @@
         h += '<div class="card"><h2>Rent on a date</h2><p class="sub">Pick any date — past, today, or future — and the app works out each unit\u2019s tenant and rent from the lease that covers that date. A date no lease covers shows as vacant. This is how rent is answered now: from leases, not from a year someone typed in.</p>' +
           '<div class="rowline"><label style="margin:0">Date <input type="date" id="lookupDate" value="' + esc(ld) + '" style="width:auto"></label>' +
           '<button class="btn small" type="button" id="lookupToday">Today</button></div>' +
-          '<div class="tablewrap" style="margin-top:.7rem"><table class="ledger zebra"><thead><tr><th>Unit</th><th>On ' + fmtDate(ld) + '</th><th class="r">Rent</th><th>Lease</th></tr></thead><tbody>' +
+          '<div class="tablewrap" style="margin-top:.75rem"><table class="ledger zebra"><thead><tr><th>Unit</th><th>On ' + fmtDate(ld) + '</th><th class="r">Rent</th><th>Lease</th></tr></thead><tbody>' +
           state.units.map(function (un) {
             var pr = propById(un.propertyId);
             var l = leaseOnDate(un.id, ld);
@@ -1619,13 +1620,13 @@
         (p.licenseNo ? ' · City license/registration no. ' + esc(p.licenseNo) : '') +
         (p.pre1978 === 'yes' ? ' · Built before 1978 — lead documents apply' : (p.pre1978 === 'no' ? ' · Built 1978 or later — no lead documents' : ' · Pre-1978 status not recorded')) +
         (p.ownerOccupied && p.ownerOccupied !== 'unknown' ? ' · Owner-occupied: ' + esc(p.ownerOccupied) : '') + '</div>' +
-        (p.notes ? '<div class="sub" style="margin-top:.3rem">' + esc(p.notes) + '</div>' : '') +
+        (p.notes ? '<div class="sub" style="margin-top:.25rem">' + esc(p.notes) + '</div>' : '') +
         '</div>' +
         '<button class="btn small" type="button" data-edit-property-page="' + p.id + '">Edit property</button>' +
         '<button class="btn small danger" type="button" data-prop-del="' + p.id + '">Delete</button></div>' +
         '</div>';
       h += '<div class="card"><div class="rowline"><div class="grow"><h3 style="margin:0">Units</h3><p class="sub" style="margin:.25rem 0 0">Select a unit to open its page — lease timeline, banked rent ledger, and registration history.</p></div><button class="btn primary small" type="button" data-add-unit-page="' + p.id + '">+ Add unit</button></div>';
-      if (!units.length) h += '<div class="empty" style="margin-top:.7rem"><p>No units yet.</p><p class="sub">Use “+ Add unit” to add the first unit — the form opens on its own page.</p></div>';
+      if (!units.length) h += '<div class="empty" style="margin-top:.75rem"><p>No units yet.</p><p class="sub">Use “+ Add unit” to add the first unit — the form opens on its own page.</p></div>';
       else {
         var totRent = 0, totBanked = 0;
         h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Unit</th><th>Tenant today</th><th>Lease dates</th><th class="r">Rent /mo</th><th>Status</th><th class="r">Banked balance</th><th class="r">Leases</th></tr></thead><tbody>' +
@@ -1638,7 +1639,7 @@
             if (showRent != null) totRent += showRent;
             if (bk != null) totBanked += bk;
             var st = leaseStatusFor(u, todayISO());
-            return '<tr class="clickable" data-goto-unit="' + u.id + '" title="Open unit page"><td><strong>Unit ' + esc(u.label) + '</strong>' + (u.exempt ? '<br><span class="pill blue">Exempt</span>' : '') + '</td>' +
+            return '<tr class="clickable" data-goto-unit="' + u.id + '" title="Open unit page"><td><strong>Unit ' + esc(u.label) + '</strong>' + (u.exempt ? '<br><span class="quietlabel">Exempt</span>' : '') + '</td>' +
               '<td>' + (cl ? esc(cl.tenant || 'Tenant not recorded') : (ll ? '<span class="muted">Vacant now</span>' : '<span class="muted">—</span>')) + '</td>' +
               '<td class="sub">' + (show ? fmtDate(show.startDate) + ' → ' + (show.endDate ? fmtDate(show.endDate) : 'ongoing') : '—') + '</td>' +
               '<td class="r num">' + (show ? money(showRent) : '—') + '</td>' +
@@ -1662,30 +1663,30 @@
         '<div class="sub">' +
         (u.beds !== '' && u.beds != null ? esc(u.beds) + ' bed · ' : '') + (u.baths !== '' && u.baths != null ? esc(u.baths) + ' bath · ' : '') + (u.kitchen ? esc(u.kitchen) + ' · ' : '') +
         'Base Rent ' + money(num(u.baseRent)) + '/mo' + (u.baseBasis ? ' (' + esc(u.baseBasis) + ')' : '') + '</div>' +
-        (u.exempt ? '<div style="margin-top:.35rem"><span class="pill blue">' + esc(exemptLabel(u.exempt)) + '</span></div>' : '') +
-        (u.notes ? '<div class="sub" style="margin-top:.3rem">' + esc(u.notes) + '</div>' : '') +
+        (u.exempt ? '<div style="margin-top:.25rem"><span class="quietlabel">' + esc(exemptLabel(u.exempt)) + '</span></div>' : '') +
+        (u.notes ? '<div class="sub" style="margin-top:.25rem">' + esc(u.notes) + '</div>' : '') +
         '</div>' +
         '<button class="btn small" type="button" data-edit-unit-page="' + u.id + '">Edit unit</button>' +
         '<button class="btn small danger" type="button" data-unit-del="' + u.id + '">Delete unit</button></div>';
       if (cur) {
         var bk = currentBanked(u);
         var curRent = cl ? rentOnDate(u.id, todayISO()) : rentInEffectForLease(cur, cur.endDate || todayISO());
-        h += '<div class="grid c3" style="margin-top:.8rem">' +
+        h += '<div class="grid c3" style="margin-top:.75rem">' +
           '<div class="stat"><div class="k">' + (cl ? 'Rent today' : 'Most recent rent') + '</div><div class="v num">' + money(curRent) + '</div><div class="n">' + (cl ? esc(cur.tenant || 'Tenant not recorded') + ' · lease to ' + (cur.endDate ? fmtDate(cur.endDate) : 'ongoing') + (leaseRentAdjustments(cur).length && curRent !== num(cur.rent) ? ' · includes mid-lease increase(s) — started at ' + money(num(cur.rent)) + '/mo' : '') : 'No lease covers today — unit reads as vacant') + '</div></div>' +
           '<div class="stat"><div class="k">Banked rent balance</div><div class="v num">' + (bk != null ? money(bk) : '—') + '</div><div class="n">Computed from the lease history · does not expire</div></div>' +
           '<div class="stat"><div class="k">Deposit held</div><div class="v num">' + money(num(cur.deposit)) + '</div><div class="n">Cap: one month\u2019s rent (' + money(curRent) + ')</div></div>' +
         '</div>';
         if (num(cur.deposit) != null && curRent != null && num(cur.deposit) > curRent) {
-          h += '<div class="alert red" style="margin-top:.8rem"><p><span class="t">Deposit exceeds the statutory cap.</span> Security deposits are capped at one month\u2019s rent — ' + money(curRent) + ' at the rent currently in effect — and no application fee may be charged.</p></div>';
+          h += '<div class="alert red" style="margin-top:.75rem"><p><span class="t">Deposit exceeds the statutory cap.</span> Security deposits are capped at one month\u2019s rent — ' + money(curRent) + ' at the rent currently in effect — and no application fee may be charged.</p></div>';
         }
       } else {
-        h += '<div class="empty" style="margin-top:.8rem"><p>No leases for this unit yet. Add the earliest lease you have and work forward — banked rent is computed from the sequence automatically, so there are no banked figures to carry from lease to lease by hand.</p></div>';
+        h += '<div class="empty" style="margin-top:.75rem"><p>No leases for this unit yet. Add the earliest lease you have and work forward — banked rent is computed from the sequence automatically, so there are no banked figures to carry from lease to lease by hand.</p></div>';
       }
       h += '</div>';
 
       /* lease timeline */
       h += '<div class="card"><div class="rowline"><div class="grow"><h3 style="margin:0">Lease timeline</h3><p class="sub" style="margin:.25rem 0 0">Each lease with its real <strong>start and end dates</strong> — leave the end date blank for an ongoing / month-to-month tenancy. <strong>Turnover</strong>, <strong>renewals</strong>, and <strong>vacancy gaps</strong> are inferred from the sequence. <strong>Mid-lease rent changes</strong> are shown inside the lease\u2019s own row, under its starting rent, with the date and size of each change. The <strong>Documents</strong> column calls out any required signing documents still missing for that lease, by name. Select a lease to open its page: terms, rent schedule, and the document checklist for its signing.</p></div><button class="btn primary small" type="button" data-add-lease-page="' + u.id + '">+ Add lease</button></div>';
-      if (!ls.length) h += '<div class="empty" style="margin-top:.7rem"><p>No leases yet.</p><p class="sub">Use “+ Add lease” to add the first lease — the form opens on its own page.</p></div>';
+      if (!ls.length) h += '<div class="empty" style="margin-top:.75rem"><p>No leases yet.</p><p class="sub">Use “+ Add lease” to add the first lease — the form opens on its own page.</p></div>';
       else {
         var asc = leasesForUnit(u.id);
         var entries = [];
@@ -1736,13 +1737,13 @@
       h += '<div class="card"><div class="rowline"><div class="grow"><h3 style="margin:0">Banked rent ledger</h3>' +
         '<p class="sub" style="margin:.25rem 0 0">The unit\u2019s banked rent as an account statement — <strong>computed automatically</strong> from the lease history; there are no banked figures to type in. At each rent change, the allowance (the AIP for the year of the change, plus 5% of Base Rent when the lease is a turnover) is compared with the increase actually taken: the shortfall is <strong>earned</strong>, any excess <strong>uses</strong> the balance, and an increase beyond the allowance plus the balance — or beyond the 10% cap — is flagged. A calendar year with no rent change banks that year\u2019s AIP at year-end (from 2022 on \u2014 banked rent did not exist before then). Banked rent is kept in dollars, <strong>does not expire</strong>, and must be reported at each annual registration.</p></div>' +
         '<button class="btn primary small" type="button" data-add-adjustment="' + u.id + '">+ Add adjustment</button></div>';
-      if (num(u.bankedCarriedIn) != null) h += '<p class="sub" style="margin:.45rem 0 0">Banked rent carried in: <strong class="num">' + money(num(u.bankedCarriedIn)) + '</strong> — the balance from before the earliest lease on file, and the one banked figure entered by hand (change it on the Edit unit page). Everything after it is computed. Manual adjustment lines — a Rent Board fair-return increase, a correction — are added with the button above and can be deleted from the table.</p>';
-      else h += '<p class="sub" style="margin:.45rem 0 0">No carried-in balance recorded, so the ledger starts from $0 at the earliest lease. If this unit already had banked rent before that lease, set \u201cBanked rent carried in\u201d on the Edit unit page. Manual adjustment lines — a Rent Board fair-return increase, a correction — are added with the button above and can be deleted from the table.</p>';
-      if (!brows.length) h += '<div class="empty" style="margin-top:.6rem"><p>Nothing to compute yet — add leases with rents and dates and the statement builds itself.</p></div>';
+      if (num(u.bankedCarriedIn) != null) h += '<p class="sub" style="margin:.5rem 0 0">Banked rent carried in: <strong class="num">' + money(num(u.bankedCarriedIn)) + '</strong> — the balance from before the earliest lease on file, and the one banked figure entered by hand (change it on the Edit unit page). Everything after it is computed. Manual adjustment lines — a Rent Board fair-return increase, a correction — are added with the button above and can be deleted from the table.</p>';
+      else h += '<p class="sub" style="margin:.5rem 0 0">No carried-in balance recorded, so the ledger starts from $0 at the earliest lease. If this unit already had banked rent before that lease, set \u201cBanked rent carried in\u201d on the Edit unit page. Manual adjustment lines — a Rent Board fair-return increase, a correction — are added with the button above and can be deleted from the table.</p>';
+      if (!brows.length) h += '<div class="empty" style="margin-top:.5rem"><p>Nothing to compute yet — add leases with rents and dates and the statement builds itself.</p></div>';
       else {
         var totE = 0, totU = 0, ending = null;
         brows.forEach(function (r) { if (r.earned != null) totE += r.earned; if (r.used != null) totU += r.used; if (r.balance != null) ending = r.balance; });
-        h += '<div class="tablewrap" style="margin-top:.6rem"><table class="ledger zebra"><thead><tr><th>Date</th><th>Event</th><th class="r">Earned</th><th class="r">Used</th><th class="r">Running balance</th></tr></thead><tbody>' +
+        h += '<div class="tablewrap" style="margin-top:.5rem"><table class="ledger zebra"><thead><tr><th>Date</th><th>Event</th><th class="r">Earned</th><th class="r">Used</th><th class="r">Running balance</th></tr></thead><tbody>' +
           brows.map(function (r) {
             var warnHtml = r.warn ? '<br><span class="pill red">Over the lawful limit</span> <span style="color:var(--red)">' + esc(r.warn) + '</span>' : '';
             var delHtml = r.adjId ? ' <button class="btn small danger" type="button" data-adj-del="' + r.adjId + '">Delete line</button>' : '';
@@ -1793,9 +1794,9 @@
       var t = info.turnover;
       var actionable = info.list.filter(function (r) { return r.status === 'required' || r.status === 'conditional'; });
       var doneCount = actionable.filter(function (r) { return checkStateFor(l, r.docId).done; }).length;
-      var h = '<div class="rowline"><span class="pill blue">' + esc(t.label) + '</span>' +
+      var h = '<div class="rowline"><span class="quietlabel">' + esc(t.label) + '</span>' +
         (actionable.length ? '<span class="pill ' + (doneCount === actionable.length ? 'green' : 'amber') + '">' + doneCount + ' of ' + actionable.length + ' done</span>' : '<span class="pill green">No packet required</span>') + '</div>' +
-        '<p class="sub" style="margin:.35rem 0 .6rem">' + esc(t.reason) + ' Turnover is inferred by comparing this lease\u2019s tenant and dates with the previous lease for this unit; lead documents depend on whether the property is pre-1978. Two link types, kept separate: <span class="linktag official">Official source</span> is the blank city/state/EPA form; <span class="linktag mine">My document</span> is your own signed copy for this lease.</p>';
+        '<p class="sub" style="margin:.25rem 0 .5rem">' + esc(t.reason) + ' Turnover is inferred by comparing this lease\u2019s tenant and dates with the previous lease for this unit; lead documents depend on whether the property is pre-1978. Two link types, kept separate: <span class="linktag official">Official source</span> is the blank city/state/EPA form; <span class="linktag mine">My document</span> is your own signed copy for this lease.</p>';
       h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Document</th><th>Why required</th><th>Status</th><th>Date given</th><th>My document</th><th>Official source</th></tr></thead><tbody>' +
         info.list.map(function (r) {
           var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0] || { name: r.docId, url: '', urlLabel: '' };
@@ -1834,7 +1835,7 @@
       h += '<div class="card"><div class="prop-head"><div class="grow">' +
         '<h2 style="margin-bottom:.1rem">Lease — ' + fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + '</h2>' +
         '<div class="sub">' + esc(p ? p.name : '') + ' · Unit ' + esc(u.label) + ' · ' + esc(l.tenant || 'Tenant not recorded') + '</div>' +
-        '<div style="margin-top:.4rem"><span class="pill blue">' + esc(t.label) + '</span> ' +
+        '<div style="margin-top:.5rem"><span class="quietlabel">' + esc(t.label) + '</span> ' +
         (leaseYear(l) ? '<span class="pill" title="Inferred from the lease start date — a lease has no year of its own">' + leaseYear(l) + ' lease</span> ' : '') +
         (coversToday ? '<span class="pill green">Current lease</span> ' : '') +
         (t.gapDays > 0 ? '<span class="pill amber">' + t.gapDays + '-day vacancy before this lease</span> ' : '') +
@@ -1842,9 +1843,9 @@
         '</div>' +
         '<button class="btn small" type="button" data-edit-lease-page="' + l.id + '">Edit lease</button>' +
         '<button class="btn small danger" type="button" data-lease-del="' + l.id + '">Delete lease</button></div>' +
-        (overlap ? '<div class="alert amber" style="margin-top:.6rem"><p><span class="t">Overlapping leases.</span> This lease\u2019s dates overlap another lease for this unit — rent-on-a-date uses the later-starting lease. Fix the dates if that\u2019s not intended.</p></div>' : '') +
-        (pl && pl.warn ? '<div class="alert red" style="margin-top:.6rem"><p><span class="t">This lease\u2019s rent increase is over the lawful limit:</span> ' + esc(pl.warn) + '. The allowance at this lease was ' + money(pl.allowance) + ' (AIP ' + money(pl.aipAmt) + (pl.ntAmt ? ' + new tenancy ' + money(pl.ntAmt) : '') + ') plus the banked balance then available. See the unit\u2019s banked rent ledger for the full computation.</p></div>' : '') +
-        '<table class="terms" style="margin-top:.7rem"><tbody>' +
+        (overlap ? '<div class="alert amber" style="margin-top:.5rem"><p><span class="t">Overlapping leases.</span> This lease\u2019s dates overlap another lease for this unit — rent-on-a-date uses the later-starting lease. Fix the dates if that\u2019s not intended.</p></div>' : '') +
+        (pl && pl.warn ? '<div class="alert red" style="margin-top:.5rem"><p><span class="t">This lease\u2019s rent increase is over the lawful limit:</span> ' + esc(pl.warn) + '. The allowance at this lease was ' + money(pl.allowance) + ' (AIP ' + money(pl.aipAmt) + (pl.ntAmt ? ' + new tenancy ' + money(pl.ntAmt) : '') + ') plus the banked balance then available. See the unit\u2019s banked rent ledger for the full computation.</p></div>' : '') +
+        '<table class="terms" style="margin-top:.75rem"><tbody>' +
         termRow('Tenant', esc(l.tenant || 'Tenant not recorded')) +
         termRow('Lease dates', fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing (no end date)')) +
         termRow('Term', esc(leaseDurationLabel(l))) +
@@ -1870,7 +1871,7 @@
       h += '<div class="card"><div class="rowline"><div class="grow"><h3 style="margin:0">Rent schedule — Unit ' + esc(u.label) + '</h3>' +
         '<p class="sub" style="margin:.25rem 0 0">Each step in this unit\u2019s rent history in date order: the rent set when a lease began, and any dated mid-lease increase under that lease — each measured against the rent in effect just before it, exactly as the banked rent ledger computes it. To record a rent change that takes effect during <em>this</em> lease (same tenants, no new lease), use “+ Add rent increase” — it opens a short form with the allowed-increase calculation for the date you pick.</p></div>' +
         '<button class="btn primary small" type="button" data-add-rent-inc="' + l.id + '">+ Add rent increase</button></div>' +
-        '<div class="tablewrap" style="margin-top:.6rem"><table class="ledger zebra"><thead><tr><th>From</th><th>Tenant</th><th class="r">Rent /mo</th><th class="r">Change</th><th>Increase recorded</th><th></th></tr></thead><tbody>' +
+        '<div class="tablewrap" style="margin-top:.5rem"><table class="ledger zebra"><thead><tr><th>From</th><th>Tenant</th><th class="r">Rent /mo</th><th class="r">Change</th><th>Increase recorded</th><th></th></tr></thead><tbody>' +
         schedRows.map(function (sr, i) {
           var x = sr.lease;
           var prevRent = i > 0 ? schedRows[i - 1].rent : null;
@@ -1896,7 +1897,7 @@
           var actions = sr.isAdj && sr.adjId
             ? '<button class="btn small" type="button" data-edit-rent-inc="' + x.id + ':' + sr.adjId + '">Edit</button> <button class="btn small danger" type="button" data-rent-inc-del="' + x.id + ':' + sr.adjId + '">Delete</button>'
             : (sr.isAdj ? '<span class="muted">—</span>' : '');
-          return '<tr' + (isThis ? ' style="background:var(--brand-soft)"' : ' class="clickable" data-goto-lease="' + x.id + '"') + '><td class="num" style="white-space:nowrap">' + fmtDate(sr.date) + (isThis && !sr.isAdj ? ' <span class="pill green">This lease</span>' : '') + (sr.isAdj ? ' <span class="pill">Mid-lease increase</span>' : '') + '</td>' +
+          return '<tr' + (isThis ? ' style="background:var(--brand-soft)"' : ' class="clickable" data-goto-lease="' + x.id + '"') + '><td class="num" style="white-space:nowrap">' + fmtDate(sr.date) + (isThis && !sr.isAdj ? ' <span class="pill green">This lease</span>' : '') + (sr.isAdj ? ' <span class="quietlabel">Mid-lease increase</span>' : '') + '</td>' +
             '<td>' + esc(x.tenant || 'Tenant not recorded') + '</td>' +
             '<td class="r num">' + rentCell + '</td>' +
             '<td class="r num">' + (chg == null ? '—' : (chg > 0 ? '+' + money(chg) : money(chg)) + (chgPct != null ? '<br><span class="sub">' + (chgPct > 0 ? '+' : '') + chgPct + '%</span>' : '')) + '</td>' +
@@ -1988,13 +1989,13 @@
           (p.licenseNo ? ' · City license/registration no. ' + esc(p.licenseNo) : '') +
           (p.pre1978 === 'yes' ? ' · Built before 1978 — lead documents apply' : (p.pre1978 === 'no' ? ' · Built 1978 or later — no lead documents' : ' · Pre-1978 status not recorded')) +
           (p.ownerOccupied && p.ownerOccupied !== 'unknown' ? ' · Owner-occupied: ' + esc(p.ownerOccupied) : '') + '</div>' +
-          (p.notes ? '<div class="sub" style="margin-top:.3rem">' + esc(p.notes) + '</div>' : '') +
+          (p.notes ? '<div class="sub" style="margin-top:.25rem">' + esc(p.notes) + '</div>' : '') +
           '</div>' +
           '<button class="btn small" type="button" data-prop-edit="' + p.id + '">' + (ui.editPropId === p.id ? 'Close editor' : 'Edit property') + '</button>' +
           '<button class="btn small danger" type="button" data-prop-del="' + p.id + '">Delete</button></div>';
 
         if (ui.editPropId === p.id) {
-          h += '<form data-prop-form="' + p.id + '" style="margin-top:.9rem"><div class="form-grid">' +
+          h += '<form data-prop-form="' + p.id + '" style="margin-top:1rem"><div class="form-grid">' +
             '<div><label>Property name</label><input name="name" value="' + esc(p.name) + '" required></div>' +
             '<div><label>Street address</label><input name="address" value="' + esc(p.address) + '"></div>' +
             '<div><label>City</label><input name="city" value="' + esc(p.city) + '"></div>' +
@@ -2020,7 +2021,7 @@
         });
         h += '</div>';
 
-        h += '<details style="margin-top:.7rem"><summary style="font-weight:600;cursor:pointer;padding:.3rem 0">+ Add a unit</summary>' +
+        h += '<details style="margin-top:.75rem"><summary style="font-weight:600;cursor:pointer;padding:.25rem 0">+ Add a unit</summary>' +
           '<form data-unit-add="' + p.id + '"><div class="form-grid">' +
           '<div><label>Unit label <span class="hint">(e.g. 1, 2, Rear)</span></label><input name="label" required></div>' +
           '<div><label>Bedrooms</label><input name="beds" type="number" min="0" step="1"></div>' +
@@ -2050,7 +2051,7 @@
         h += '<div class="card"><h2>Rent on a date</h2><p class="sub">Pick any date — past, today, or future — and the app works out each unit\u2019s tenant and rent from the lease that covers that date. A date no lease covers shows as vacant. This is how rent is answered now: from leases, not from a year someone typed in.</p>' +
           '<div class="rowline"><label style="margin:0">Date <input type="date" id="lookupDate" value="' + esc(ld) + '" style="width:auto"></label>' +
           '<button class="btn small" type="button" id="lookupToday">Today</button></div>' +
-          '<div class="tablewrap" style="margin-top:.7rem"><table class="ledger"><thead><tr><th>Unit</th><th>On ' + fmtDate(ld) + '</th><th class="r">Rent</th><th>Lease</th></tr></thead><tbody>' +
+          '<div class="tablewrap" style="margin-top:.75rem"><table class="ledger"><thead><tr><th>Unit</th><th>On ' + fmtDate(ld) + '</th><th class="r">Rent</th><th>Lease</th></tr></thead><tbody>' +
           state.units.map(function (un) {
             var pr = propById(un.propertyId);
             var l = leaseOnDate(un.id, ld);
@@ -2086,25 +2087,25 @@
         '<div class="sub">' +
         (u.beds !== '' && u.beds != null ? esc(u.beds) + ' bed · ' : '') + (u.baths !== '' && u.baths != null ? esc(u.baths) + ' bath · ' : '') + (u.kitchen ? esc(u.kitchen) + ' · ' : '') +
         'Base Rent ' + money(num(u.baseRent)) + '/mo' + (u.baseBasis ? ' (' + esc(u.baseBasis) + ')' : '') + '</div>' +
-        (u.exempt ? '<div style="margin-top:.35rem"><span class="pill blue">' + esc(exemptLabel(u.exempt)) + '</span></div>' : '') +
+        (u.exempt ? '<div style="margin-top:.25rem"><span class="quietlabel">' + esc(exemptLabel(u.exempt)) + '</span></div>' : '') +
         '</div>' +
         '<button class="btn small" type="button" data-unit-edit="' + u.id + '">' + (ui.editUnitId === u.id ? 'Close editor' : 'Edit unit') + '</button>' +
         '<button class="btn small danger" type="button" data-unit-del="' + u.id + '">Delete unit</button></div>';
 
       if (cur) {
         var bk = currentBanked(u);
-        h += '<div class="grid c3" style="margin-top:.8rem">' +
+        h += '<div class="grid c3" style="margin-top:.75rem">' +
           '<div class="stat"><div class="k">' + (cl ? 'Rent today' : 'Most recent rent') + '</div><div class="v num">' + money(num(cur.rent)) + '</div><div class="n">' + (cl ? esc(cur.tenant || 'Tenant not recorded') + ' · lease to ' + (cur.endDate ? fmtDate(cur.endDate) : 'ongoing') : 'No lease covers today — unit reads as vacant') + '</div></div>' +
           '<div class="stat"><div class="k">Banked rent balance</div><div class="v num">' + (bk != null ? money(bk) : '—') + '</div><div class="n">From the latest lease with banked figures · does not expire</div></div>' +
           '<div class="stat"><div class="k">Deposit held</div><div class="v num">' + money(num(cur.deposit)) + '</div><div class="n">Cap: one month\u2019s rent (' + money(num(cur.rent)) + ')</div></div>' +
         '</div>';
         if (num(cur.deposit) != null && num(cur.rent) != null && num(cur.deposit) > num(cur.rent)) {
-          h += '<div class="alert red" style="margin-top:.8rem"><p><span class="t">Deposit exceeds the statutory cap.</span> Security deposits are capped at one month\u2019s rent — ' + money(num(cur.rent)) + ' at the current lease rent — and no application fee may be charged.</p></div>';
+          h += '<div class="alert red" style="margin-top:.75rem"><p><span class="t">Deposit exceeds the statutory cap.</span> Security deposits are capped at one month\u2019s rent — ' + money(num(cur.rent)) + ' at the current lease rent — and no application fee may be charged.</p></div>';
         }
       }
 
       if (ui.editUnitId === u.id) {
-        h += '<form data-unit-form="' + u.id + '" style="margin-top:.9rem"><div class="form-grid">' +
+        h += '<form data-unit-form="' + u.id + '" style="margin-top:1rem"><div class="form-grid">' +
           '<div><label>Unit label</label><input name="label" value="' + esc(u.label) + '" required></div>' +
           '<div><label>Bedrooms</label><input name="beds" type="number" min="0" step="1" value="' + esc(u.beds) + '"></div>' +
           '<div><label>Bathrooms</label><input name="baths" type="number" min="0" step="0.5" value="' + esc(u.baths) + '"></div>' +
@@ -2123,7 +2124,7 @@
 
       ls.forEach(function (l) { h += leaseCardHTML(l, u); });
 
-      h += '<div style="margin-top:.9rem"><button class="btn" type="button" data-lease-new="' + u.id + '">' + (ui.leaseFormOpen && !ui.editLeaseId ? 'Close form' : '+ Add a lease') + '</button></div>';
+      h += '<div style="margin-top:1rem"><button class="btn" type="button" data-lease-new="' + u.id + '">' + (ui.leaseFormOpen && !ui.editLeaseId ? 'Close form' : '+ Add a lease') + '</button></div>';
       if (ui.leaseFormOpen) h += leaseFormHTML(u, ui.editLeaseId ? leaseById(ui.editLeaseId) : null);
 
       /* derived annual view */
@@ -2158,10 +2159,10 @@
       var actionable = info.list.filter(function (r) { return r.status === 'required' || r.status === 'conditional'; });
       var notReq = info.list.filter(function (r) { return r.status === 'not-required'; });
       var doneCount = actionable.filter(function (r) { return checkStateFor(l, r.docId).done; }).length;
-      var h = '<div style="margin-top:.85rem;border-top:1px solid var(--line);padding-top:.75rem"><div class="rowline"><h3 style="font-size:.98rem;margin:0">Documents for this lease signing' + (leaseYear(l) ? ' · ' + leaseYear(l) : '') + '</h3>' +
-        '<span class="pill blue">' + esc(t.label) + '</span>' +
+      var h = '<div style="margin-top:.75rem;border-top:1px solid var(--line);padding-top:.75rem"><div class="rowline"><h3 style="font-size:1rem;margin:0">Documents for this lease signing' + (leaseYear(l) ? ' · ' + leaseYear(l) : '') + '</h3>' +
+        '<span class="quietlabel">' + esc(t.label) + '</span>' +
         (actionable.length ? '<span class="pill ' + (doneCount === actionable.length ? 'green' : 'amber') + '">' + doneCount + ' of ' + actionable.length + ' done</span>' : '<span class="pill green">No packet required</span>') + '</div>' +
-        '<p class="sub" style="margin:.35rem 0 .6rem">' + esc(t.reason) + ' Turnover is inferred by comparing this lease\u2019s tenant and dates with the previous lease for this unit' + (leaseYear(l) ? '; the year shown is the year of the lease start date — a lease has no year field of its own' : '') + '; lead documents depend on whether the property is pre-1978.</p>';
+        '<p class="sub" style="margin:.25rem 0 .5rem">' + esc(t.reason) + ' Turnover is inferred by comparing this lease\u2019s tenant and dates with the previous lease for this unit' + (leaseYear(l) ? '; the year shown is the year of the lease start date — a lease has no year field of its own' : '') + '; lead documents depend on whether the property is pre-1978.</p>';
       actionable.forEach(function (r) {
         var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0] || { name: r.docId, url: '', urlLabel: '' };
         var cs = checkStateFor(l, r.docId);
@@ -2175,7 +2176,7 @@
           '</div></div></div>';
       });
       if (notReq.length) {
-        h += '<details style="margin-top:.4rem"><summary style="cursor:pointer;font-weight:600;padding:.3rem 0">Not required for this lease (' + notReq.length + ')</summary>' + notReq.map(function (r) { var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0]; return '<div class="notreq"><strong>' + esc(doc ? doc.name : r.docId) + '</strong> — ' + esc(r.reason) + '</div>'; }).join('') + '</details>';
+        h += '<details style="margin-top:.5rem"><summary style="cursor:pointer;font-weight:600;padding:.25rem 0">Not required for this lease (' + notReq.length + ')</summary>' + notReq.map(function (r) { var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0]; return '<div class="notreq"><strong>' + esc(doc ? doc.name : r.docId) + '</strong> — ' + esc(r.reason) + '</div>'; }).join('') + '</details>';
       }
       h += '</div>';
       return h;
@@ -2190,17 +2191,17 @@
       if (num(l.incNewTenancy)) incParts.push('new tenancy ' + money(num(l.incNewTenancy)));
       if (num(l.incBanked)) incParts.push('banked used ' + money(num(l.incBanked)));
       var overlap = leasesForUnit(unit.id).some(function (o) { return o.id !== l.id && o.startDate && l.startDate && o.startDate <= (l.endDate || '9999-12-31') && l.startDate <= (o.endDate || '9999-12-31'); });
-      return '<div class="yearcard"><div class="yh"><span class="yr" style="font-size:1.05rem">' + fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + '</span>' +
+      return '<div class="yearcard"><div class="yh"><span class="yr" style="font-size:1.125rem">' + fmtDate(l.startDate) + ' → ' + (l.endDate ? fmtDate(l.endDate) : 'ongoing') + '</span>' +
         (leaseYear(l) ? '<span class="pill" title="Inferred from the lease start date — a lease has no year of its own">' + leaseYear(l) + ' lease</span>' : '') +
         (l.tenant ? '<span style="font-weight:600">' + esc(l.tenant) + '</span>' : '<span class="muted">Tenant not recorded</span>') +
-        '<span class="pill blue">' + esc(t.label) + '</span>' +
+        '<span class="quietlabel">' + esc(t.label) + '</span>' +
         (coversToday ? '<span class="pill green">Current lease</span>' : '') +
         (t.gapDays > 0 ? '<span class="pill amber">' + t.gapDays + '-day vacancy before this lease</span>' : '') +
         '<span class="pill ' + (l.rightsAck ? 'green' : (rightsRequiredForLease(l) ? 'amber' : '')) + '">' + (l.rightsAck ? 'Rights doc acknowledged' : (rightsRequiredForLease(l) ? 'Rights ack missing' : 'Rights doc not required')) + '</span>' +
         '<span style="flex:1"></span>' +
         '<button class="btn small" type="button" data-lease-edit="' + l.id + '">Edit</button>' +
         '<button class="btn small danger" type="button" data-lease-del="' + l.id + '">Delete</button></div>' +
-        (overlap ? '<div class="alert amber" style="margin-top:.6rem"><p><span class="t">Overlapping leases.</span> This lease\u2019s dates overlap another lease for this unit — rent-on-a-date uses the later-starting lease. Fix the dates if that\u2019s not intended.</p></div>' : '') +
+        (overlap ? '<div class="alert amber" style="margin-top:.5rem"><p><span class="t">Overlapping leases.</span> This lease\u2019s dates overlap another lease for this unit — rent-on-a-date uses the later-starting lease. Fix the dates if that\u2019s not intended.</p></div>' : '') +
         '<div class="kv">' +
         kv('Rent', money(num(l.rent)) + '/mo') +
         kv('Term', esc(leaseDurationLabel(l))) +
@@ -2226,7 +2227,7 @@
       function f(label, name, type, val, hint) {
         return '<div><label>' + label + (hint ? ' <span class="hint">' + hint + '</span>' : '') + '</label><input name="' + name + '" type="' + type + '" value="' + esc(val == null ? '' : val) + '"></div>';
       }
-      return '<form data-lease-form="' + u.id + '" data-lease-id="' + (isNew ? '' : l.id) + '" style="margin-top:.9rem;border-top:1px solid var(--line);padding-top:.9rem">' +
+      return '<form data-lease-form="' + u.id + '" data-lease-id="' + (isNew ? '' : l.id) + '" style="margin-top:1rem;border-top:1px solid var(--line);padding-top:1rem">' +
         '<h3>' + (isNew ? 'Add a lease' : 'Edit lease') + '</h3>' +
         '<p class="sub">Turnover, renewal, and vacancy are inferred from the tenant name and dates compared with the neighbouring leases — there is nothing to set by hand. There is no year field either: anywhere a year is needed for this lease (the annual view, the AIP that applies, the year on its document checklist) it is taken from the lease start date. Leave the end date blank while the tenancy is ongoing. <strong>Banked rent needs no entries here</strong> — earned and used amounts are computed automatically from the rents and dates across the unit\u2019s leases; the panel below shows the maximum lawful starting rent for this lease as you type.</p><div class="form-grid">' +
         f('Tenant name(s)', 'tenant', 'text', l.tenant) +
@@ -2299,13 +2300,13 @@
       var u = unitById(form.getAttribute('data-lease-form')); if (!u) { panel.innerHTML = ''; return; }
       var excludeId = form.getAttribute('data-lease-id') || '';
       var r = leaseIncreaseCalc(u, form.tenant.value, form.startDate.value, form.rent.value, excludeId);
-      var h = '<div class="result-box"><div class="rowline"><h3 style="margin:0;font-size:1rem">Allowed increase for this lease — automatic</h3><span class="pill blue">§6-234</span></div>';
+      var h = '<div class="result-box"><div class="rowline"><h3 style="margin:0;font-size:1rem">Allowed increase for this lease — automatic</h3><span class="quietlabel">§6-234</span></div>';
       if (r.noPrev) {
-        h += '<p class="sub" style="margin:.45rem 0 0">No earlier lease on file for this unit, so there is no previous rent to measure an increase against — the starting rent of a first tenancy is set against the unit\u2019s Base Rent (' + money(num(u.baseRent)) + '/mo) and the banked balance carried in (' + money(num(u.bankedCarriedIn)) + '). Once this lease is saved, the next lease\u2019s panel will compute its maximum from this one. Banked rent earned and used is computed automatically — nothing to enter.</p>';
+        h += '<p class="sub" style="margin:.5rem 0 0">No earlier lease on file for this unit, so there is no previous rent to measure an increase against — the starting rent of a first tenancy is set against the unit\u2019s Base Rent (' + money(num(u.baseRent)) + '/mo) and the banked balance carried in (' + money(num(u.bankedCarriedIn)) + '). Once this lease is saved, the next lease\u2019s panel will compute its maximum from this one. Banked rent earned and used is computed automatically — nothing to enter.</p>';
         panel.innerHTML = h + '</div>';
         return;
       }
-      h += '<p class="sub" style="margin:.35rem 0 .2rem">Previous lease: ' + esc(r.prev.tenant || 'Tenant not recorded') + ' at <strong class="num">' + money(r.prevRent) + '/mo</strong>' +
+      h += '<p class="sub" style="margin:.25rem 0 .25rem">Previous lease: ' + esc(r.prev.tenant || 'Tenant not recorded') + ' at <strong class="num">' + money(r.prevRent) + '/mo</strong>' +
         (r.tKnown ? (r.isTurn ? ' · <strong>Turnover detected</strong> — the tenant name differs from the previous lease, so the 5% new-tenancy component applies.' : ' · Same tenant as the previous lease — renewal, so no new-tenancy component.') : ' · Type the tenant name to detect turnover against the previous lease.') +
         (form.startDate.value ? '' : ' Enter the lease start date to pin down the AIP year and the banked balance at that date.') + '</p>' +
         '<div class="sub">Maximum lawful starting rent</div><div class="big num">' + money(r.maxRent) + '<span style="font-size:1rem;font-weight:600">/mo</span></div>' +
@@ -2317,9 +2318,9 @@
         '<div class="calc-line"><span><strong>May take now</strong> (allowance + banked, capped)</span><span class="amt"><strong>' + money(r.maxTake) + '</strong></span></div>';
       if (r.proposed != null) {
         h += '<div class="calc-line"><span>Rent typed above: ' + money(r.proposed) + '/mo — increase of ' + money(r.inc) + ' (' + (r.incPct == null ? '—' : r.incPct + '%') + ')</span><span class="amt"></span></div>';
-        if (r.over > 0.005) h += '<div class="alert red" style="margin-top:.6rem"><p><span class="t">Over the lawful maximum.</span> This starting rent is ' + money(r.over) + ' above the maximum lawful starting rent of ' + money(r.maxRent) + '/mo' + (r.overCap > 0.005 ? ', and the increase also exceeds the 10% cap by ' + money(r.overCap) : '') + '. Saving is not blocked, but the lease and the banked ledger will flag it.</p></div>';
-        else if (r.inc < 0) h += '<div class="alert blue" style="margin-top:.6rem"><p>This is a rent <strong>decrease</strong> of ' + money(-r.inc) + ' — always permitted. The untaken allowance of ' + money(r.earned) + ' banks automatically.</p></div>';
-        else h += '<div class="alert green" style="margin-top:.6rem"><p><span class="t">Within the limit.</span> ' + (r.used > 0 ? 'It uses <strong>' + money(r.used) + '</strong> of banked rent, leaving ' + money(round2(r.bankedAvail - r.used)) + ' banked.' : 'It uses no banked rent.') + (r.earned > 0 ? ' Coming in under the allowance banks <strong>' + money(r.earned) + '</strong> of new banked rent automatically.' : '') + '</p></div>';
+        if (r.over > 0.005) h += '<div class="alert red" style="margin-top:.5rem"><p><span class="t">Over the lawful maximum.</span> This starting rent is ' + money(r.over) + ' above the maximum lawful starting rent of ' + money(r.maxRent) + '/mo' + (r.overCap > 0.005 ? ', and the increase also exceeds the 10% cap by ' + money(r.overCap) : '') + '. Saving is not blocked, but the lease and the banked ledger will flag it.</p></div>';
+        else if (r.inc < 0) h += '<div class="alert blue" style="margin-top:.5rem"><p>This is a rent <strong>decrease</strong> of ' + money(-r.inc) + ' — always permitted. The untaken allowance of ' + money(r.earned) + ' banks automatically.</p></div>';
+        else h += '<div class="alert green" style="margin-top:.5rem"><p><span class="t">Within the limit.</span> ' + (r.used > 0 ? 'It uses <strong>' + money(r.used) + '</strong> of banked rent, leaving ' + money(round2(r.bankedAvail - r.used)) + ' banked.' : 'It uses no banked rent.') + (r.earned > 0 ? ' Coming in under the allowance banks <strong>' + money(r.earned) + '</strong> of new banked rent automatically.' : '') + '</p></div>';
       } else {
         h += '<p class="sub" style="margin:.5rem 0 0">Type the starting rent in the Rent field above and this panel shows the increase, any banked rent it would use or earn, and an over-limit warning if it passes the maximum.</p>';
       }
@@ -2375,18 +2376,18 @@
       var u = unitById(l.unitId); if (!u) { panel.innerHTML = ''; return; }
       var excludeAdjId = form.getAttribute('data-adj-id') || '';
       var r = midLeaseIncreaseCalc(u, form.date.value, form.rent.value, excludeAdjId);
-      var h = '<div class="result-box"><div class="rowline"><h3 style="margin:0;font-size:1rem">Allowed increase at this date — automatic</h3><span class="pill blue">§6-234</span></div>';
+      var h = '<div class="result-box"><div class="rowline"><h3 style="margin:0;font-size:1rem">Allowed increase at this date — automatic</h3><span class="quietlabel">§6-234</span></div>';
       if (r.noDate) {
-        h += '<p class="sub" style="margin:.45rem 0 0">Pick the effective date and this panel works out the rent in effect just before it, the AIP for that year, the banked balance available, and the maximum lawful rent. No 5% new-tenancy component applies — the tenants do not change mid-lease.</p>';
+        h += '<p class="sub" style="margin:.5rem 0 0">Pick the effective date and this panel works out the rent in effect just before it, the AIP for that year, the banked balance available, and the maximum lawful rent. No 5% new-tenancy component applies — the tenants do not change mid-lease.</p>';
         panel.innerHTML = h + '</div>';
         return;
       }
       if (r.noPrev) {
-        h += '<p class="sub" style="margin:.45rem 0 0">No rent is in effect before this date on this unit\u2019s lease history, so there is nothing to measure an increase against. A mid-lease increase needs an effective date after the lease\u2019s starting rent takes effect.</p>';
+        h += '<p class="sub" style="margin:.5rem 0 0">No rent is in effect before this date on this unit\u2019s lease history, so there is nothing to measure an increase against. A mid-lease increase needs an effective date after the lease\u2019s starting rent takes effect.</p>';
         panel.innerHTML = h + '</div>';
         return;
       }
-      h += '<p class="sub" style="margin:.35rem 0 .2rem">Rent in effect just before ' + fmtDate(form.date.value) + ': <strong class="num">' + money(r.prevRent) + '/mo</strong> (lease of ' + esc(l.tenant || 'Tenant not recorded') + ', including any earlier increases). Same tenants throughout — no new-tenancy component.</p>' +
+      h += '<p class="sub" style="margin:.25rem 0 .25rem">Rent in effect just before ' + fmtDate(form.date.value) + ': <strong class="num">' + money(r.prevRent) + '/mo</strong> (lease of ' + esc(l.tenant || 'Tenant not recorded') + ', including any earlier increases). Same tenants throughout — no new-tenancy component.</p>' +
         '<div class="sub">Maximum lawful rent from this date</div><div class="big num">' + money(r.maxRent) + '<span style="font-size:1rem;font-weight:600">/mo</span></div>' +
         '<div class="calc-line"><span>AIP ' + (r.aipPct == null ? '—' : r.aipPct + '%') + ' of rent in effect (' + r.year + ')' + (r.aipEstimated ? ' — <strong>estimate — AIP for ' + r.year + ' not yet published</strong>, using the most recent published AIP' : '') + '</span><span class="amt">' + money(r.aipAmt) + '</span></div>' +
         '<div class="calc-line"><span>New tenancy — 5% of Base Rent</span><span class="amt">' + money(0) + ' — not applicable mid-lease</span></div>' +
@@ -2396,13 +2397,13 @@
         '<div class="calc-line"><span><strong>May take now</strong> (allowance + banked, capped)</span><span class="amt"><strong>' + money(r.maxTake) + '</strong></span></div>';
       if (form.noticeDate && form.noticeDate.value && form.date.value) {
         var nd = daysBetween(form.noticeDate.value, form.date.value);
-        if (nd < 90) h += '<div class="alert amber" style="margin-top:.6rem"><p><span class="t">Notice is short.</span> The notice date entered is only ' + nd + ' days before the effective date — a rent increase notice must be given at least 90 days ahead, or it is void.</p></div>';
+        if (nd < 90) h += '<div class="alert amber" style="margin-top:.5rem"><p><span class="t">Notice is short.</span> The notice date entered is only ' + nd + ' days before the effective date — a rent increase notice must be given at least 90 days ahead, or it is void.</p></div>';
       }
       if (r.proposed != null) {
         h += '<div class="calc-line"><span>New rent typed above: ' + money(r.proposed) + '/mo — increase of ' + money(r.inc) + ' (' + (r.incPct == null ? '—' : r.incPct + '%') + ')</span><span class="amt"></span></div>';
-        if (r.over > 0.005) h += '<div class="alert red" style="margin-top:.6rem"><p><span class="t">Over the lawful maximum.</span> This rent is ' + money(r.over) + ' above the maximum lawful rent of ' + money(r.maxRent) + '/mo at this date' + (r.overCap > 0.005 ? ', and the increase also exceeds the 10% cap by ' + money(r.overCap) : '') + '. Saving is not blocked, but the rent schedule, the banked ledger, and the journal will flag it.</p></div>';
-        else if (r.inc < 0) h += '<div class="alert blue" style="margin-top:.6rem"><p>This is a rent <strong>decrease</strong> of ' + money(-r.inc) + ' — always permitted. The untaken allowance of ' + money(r.earned) + ' banks automatically.</p></div>';
-        else h += '<div class="alert green" style="margin-top:.6rem"><p><span class="t">Within the limit.</span> ' + (r.used > 0 ? 'It uses <strong>' + money(r.used) + '</strong> of banked rent, leaving ' + money(round2(r.bankedAvail - r.used)) + ' banked.' : 'It uses no banked rent.') + (r.earned > 0 ? ' Coming in under the allowance banks <strong>' + money(r.earned) + '</strong> of new banked rent automatically.' : '') + '</p></div>';
+        if (r.over > 0.005) h += '<div class="alert red" style="margin-top:.5rem"><p><span class="t">Over the lawful maximum.</span> This rent is ' + money(r.over) + ' above the maximum lawful rent of ' + money(r.maxRent) + '/mo at this date' + (r.overCap > 0.005 ? ', and the increase also exceeds the 10% cap by ' + money(r.overCap) : '') + '. Saving is not blocked, but the rent schedule, the banked ledger, and the journal will flag it.</p></div>';
+        else if (r.inc < 0) h += '<div class="alert blue" style="margin-top:.5rem"><p>This is a rent <strong>decrease</strong> of ' + money(-r.inc) + ' — always permitted. The untaken allowance of ' + money(r.earned) + ' banks automatically.</p></div>';
+        else h += '<div class="alert green" style="margin-top:.5rem"><p><span class="t">Within the limit.</span> ' + (r.used > 0 ? 'It uses <strong>' + money(r.used) + '</strong> of banked rent, leaving ' + money(round2(r.bankedAvail - r.used)) + ' banked.' : 'It uses no banked rent.') + (r.earned > 0 ? ' Coming in under the allowance banks <strong>' + money(r.earned) + '</strong> of new banked rent automatically.' : '') + '</p></div>';
       } else {
         h += '<p class="sub" style="margin:.5rem 0 0">Type the new rent above and this panel shows the increase, any banked rent it would use or earn, and an over-limit warning if it passes the maximum.</p>';
       }
@@ -2847,8 +2848,8 @@
       var h = '';
 
       h += '<div class="card" style="border-color:var(--brand)">' +
-        '<span class="pill green">Official checklist</span>' +
-        '<h2 style="margin-top:.45rem">Required Forms &amp; Informational Material — the city\u2019s official checklist</h2>' +
+        '<span class="quietlabel">Official checklist</span>' +
+        '<h2 style="margin-top:.5rem">Required Forms &amp; Informational Material — the city\u2019s official checklist</h2>' +
         '<p class="sub">The checklist of documents Portland landlords must provide lives in the <strong>City of Portland Rental Housing Rights document, May 2024 version</strong> (footer: "Updated 2024/05/16"), in its "Required Forms &amp; Informational Material" section. Every row below comes from that checklist, with the source link for each document.</p>' +
         '<div class="alert amber"><p><span class="t">Watch the version.</span> An older March 2021 version of the Rights document is still floating around and is <strong>not</strong> current — it wrongly says 75 days\u2019 rent-increase notice instead of 90. If the footer doesn\u2019t say "Updated 2024/05/16", don\u2019t use it.</p></div>' +
         '<div class="form-actions">' +
@@ -2856,9 +2857,9 @@
         '<a class="btn" href="' + esc(LINK.rentControlPage) + '" target="_blank" rel="noopener">City rent control &amp; rights page</a>' +
         '<a class="btn" href="' + esc(LINK.registrationPage) + '" target="_blank" rel="noopener">Long-term rental registration page</a>' +
         '</div>' +
-        '<p class="sub" style="margin-top:.6rem">Statute: <a href="' + esc(LINK.statute) + '" target="_blank" rel="noopener">Rent Control &amp; Tenant Protections, Ch. 6 Art. XII–XIII (§§6-230–6-263), Nov 2022 amendment (city-hosted)</a> · <a href="' + esc(LINK.housingSafety) + '" target="_blank" rel="noopener">Housing Safety &amp; Rent Control page</a> · Links last verified ' + fmtDate(VERIFIED_DEFAULT) + '.</p></div>';
+        '<p class="sub" style="margin-top:.5rem">Statute: <a href="' + esc(LINK.statute) + '" target="_blank" rel="noopener">Rent Control &amp; Tenant Protections, Ch. 6 Art. XII–XIII (§§6-230–6-263), Nov 2022 amendment (city-hosted)</a> · <a href="' + esc(LINK.housingSafety) + '" target="_blank" rel="noopener">Housing Safety &amp; Rent Control page</a> · Links last verified ' + fmtDate(VERIFIED_DEFAULT) + '.</p></div>';
 
-      h += '<p class="sub" style="margin:.2rem 0 1rem">For each document: who issues it, when it must be given, the acknowledgement you must keep, the source link, and a per-tenancy tracker. <strong>Per-lease checklists</strong> live on each lease page (Properties → unit → lease) — what is required for that signing is worked out from the inferred turnover: whether the tenant changed from the previous lease (new tenancy) or stayed on (renewal). Two link types, kept separate everywhere: <span class="linktag official">Official source</span> is the city/state/EPA form, and <span class="linktag mine">My document</span> is your own stored copy for that specific lease/tenancy (e.g. a Drive link to the signed form). Both are stored in your JSON file.</p>';
+      h += '<p class="sub" style="margin:.25rem 0 1rem">For each document: who issues it, when it must be given, the acknowledgement you must keep, the source link, and a per-tenancy tracker. <strong>Per-lease checklists</strong> live on each lease page (Properties → unit → lease) — what is required for that signing is worked out from the inferred turnover: whether the tenant changed from the previous lease (new tenancy) or stayed on (renewal). Two link types, kept separate everywhere: <span class="linktag official">Official source</span> is the city/state/EPA form, and <span class="linktag mine">My document</span> is your own stored copy for that specific lease/tenancy (e.g. a Drive link to the signed form). Both are stored in your JSON file.</p>';
 
       state.docs.forEach(function (d) { h += docCardHTML(d); });
       el.innerHTML = h;
@@ -2871,17 +2872,17 @@
       function kv(k, v) { return '<div><div class="k">' + k + '</div><div class="val">' + v + '</div></div>'; }
       var h = '<div class="card"><div class="prop-head"><div class="grow"><h3>' + esc(d.name) + '</h3>' +
         '<div class="sub">Issued by: ' + esc(d.issuer) + '</div></div>' +
-        '<span class="pill">Link verified ' + fmtDate(d.verified || VERIFIED_DEFAULT) + '</span></div>' +
+        '<span class="quietlabel">Link verified ' + fmtDate(d.verified || VERIFIED_DEFAULT) + '</span></div>' +
         '<div class="kv">' + kv('When it must be given', esc(d.when)) + kv('Acknowledgement to keep', esc(d.ack)) + '</div>' +
-        (d.note ? '<p class="sub" style="margin-top:.55rem">' + esc(d.note) + '</p>' : '') +
-        '<div class="linkrow"><span class="linktag official">Official source</span></div><div class="form-actions" style="margin-top:.3rem">';
+        (d.note ? '<p class="sub" style="margin-top:.5rem">' + esc(d.note) + '</p>' : '') +
+        '<div class="linkrow"><span class="linktag official">Official source</span></div><div class="form-actions" style="margin-top:.25rem">';
       if (d.url) h += '<a class="btn small primary" href="' + esc(d.url) + '" target="_blank" rel="noopener">' + esc(d.urlLabel || 'Open source') + '</a>';
       else h += '<span class="pill amber">' + (d.id === 'lease' ? 'Landlord\u2019s own document — no official form' : 'No official form/link — landlord-drafted') + '</span>';
       if (d.extraUrl) h += '<a class="btn small" href="' + esc(d.extraUrl) + '" target="_blank" rel="noopener">' + esc(d.extraLabel || 'Statute') + '</a>';
       h += '<button class="btn small ghost" type="button" data-doc-editlink="' + d.id + '">' + (ui.editDocId === d.id ? 'Close link editor' : 'Edit official link') + '</button></div>';
 
       if (ui.editDocId === d.id) {
-        h += '<form data-doc-linkform="' + d.id + '" style="margin-top:.8rem"><div class="form-grid">' +
+        h += '<form data-doc-linkform="' + d.id + '" style="margin-top:.75rem"><div class="form-grid">' +
           '<div class="span2"><label>Source URL <span class="hint">— leave blank if there is no official form</span></label><input name="url" value="' + esc(d.url || '') + '" placeholder="https://…"></div>' +
           '<div><label>Link button label</label><input name="urlLabel" value="' + esc(d.urlLabel || '') + '"></div>' +
           '<div class="span2"><label>Statute / secondary URL</label><input name="extraUrl" value="' + esc(d.extraUrl || '') + '" placeholder="https://…"></div>' +
@@ -2890,7 +2891,7 @@
           '</div><div class="form-actions"><button class="btn primary" type="submit">Save link</button></div></form>';
       }
 
-      h += '<hr class="divider"><h3 style="font-size:.98rem">Given / acknowledged — per tenancy</h3>';
+      h += '<hr class="divider"><h3 style="font-size:1rem">Given / acknowledged — per tenancy</h3>';
       if (!recs.length) h += '<p class="sub">Nothing recorded yet for this document.</p>';
       recs.forEach(function (r) {
         var un = r.unitId ? unitById(r.unitId) : null;
@@ -2905,7 +2906,7 @@
       });
       var unitOpts = '<option value="">Choose unit…</option><option value="common">Common area / whole building</option>' +
         state.units.map(function (un) { var pr = propById(un.propertyId); return '<option value="' + un.id + '">' + esc((pr ? pr.name + ' · ' : '') + 'Unit ' + un.label) + '</option>'; }).join('');
-      h += '<form data-docrec-form="' + d.id + '"><div class="form-grid" style="margin-top:.6rem">' +
+      h += '<form data-docrec-form="' + d.id + '"><div class="form-grid" style="margin-top:.5rem">' +
         '<div><label>Unit / scope</label><select name="unitId" required>' + unitOpts + '</select></div>' +
         '<div><label>Tenant name(s)</label><input name="tenant"></div>' +
         '<div><label>Date given</label><input name="givenDate" type="date" required></div>' +
@@ -2998,7 +2999,7 @@
       '<div class="form-grid" style="grid-template-columns:1fr 1fr">' +
       '<div><label for="tDays">Days of notice given</label><input id="tDays" type="number" min="0" step="1" value="' + esc(calc.termDays) + '"></div>' +
       '<div><label for="tRent">Monthly rent ($)</label><input id="tRent" type="number" min="0" step="0.01" value="' + esc(calc.termRent) + '"></div></div>' +
-      '<div id="termOut" style="margin-top:.7rem"></div></div>' +
+      '<div id="termOut" style="margin-top:.75rem"></div></div>' +
 
       '<div class="card"><h2>Before you rely on a bigger increase</h2>' +
       '<div class="alert amber"><p><span class="t">Flagged — verify with Housing Safety.</span> The Nov 2022 amendment\u2019s §6-233(c) text says that after a <em>voluntary</em> termination a landlord "may establish a new Base Rent at their discretion," which sits oddly next to the 5% new-tenancy limit in §6-234(b)(2) that city summaries still present as the operative rule. This calculator applies the 5% rule. Do not rely on §6-233(c) without confirming with Portland Housing Safety.</p></div>' +
@@ -3106,7 +3107,7 @@
       var cls = d < 0 ? 'red' : (d <= 14 ? 'amber' : 'green');
       var when = d < 0 ? 'That deadline has passed — this effective date can no longer be noticed in time; push the effective date out.' : ('Serve it by ' + fmtDate(latest) + ' (' + dueLabel(latest) + ').');
       n.innerHTML = '<div class="alert ' + cls + '"><p><span class="t">Latest lawful notice date: ' + fmtDate(latest) + '</span><br>' + when + '</p></div>' +
-        '<p class="sub" style="margin-bottom:.2rem">The signed notice must state all five:</p>' +
+        '<p class="sub" style="margin-bottom:.25rem">The signed notice must state all five:</p>' +
         ['Tenancy start date', 'Effective date of the increase', 'The new rent amount', 'Banked rent remaining unused after this increase', 'Justification for the increase'].map(function (x) { return '<div class="check" style="padding:.15rem 0"><span aria-hidden="true">☐</span><span>' + x + '</span></div>'; }).join('');
     }
     function paintTerm() {
@@ -3146,7 +3147,7 @@
           '<button class="btn small danger" type="button" data-task-del="' + t.id + '">Delete</button></div>';
       });
       var propOpts = state.properties.map(function (p) { return '<option>' + esc(p.name) + '</option>'; }).join('');
-      h += '<form id="taskAddForm"><div class="form-grid" style="grid-template-columns:1fr 1fr;margin-top:.8rem">' +
+      h += '<form id="taskAddForm"><div class="form-grid" style="grid-template-columns:1fr 1fr;margin-top:.75rem">' +
         '<div class="span2"><label>Task</label><input name="title" required></div>' +
         '<div><label>Due date</label><input name="due" type="date" required></div>' +
         '<div><label>Property</label><select name="propertyName"><option value="">—</option>' + propOpts + '</select></div>' +
@@ -3172,7 +3173,7 @@
           ['Registration filed', regFiled(u.id, cy)]
         ];
         var doneCount = checks.filter(function (c) { return c[1]; }).length;
-        h += '<div style="padding:.6rem 0;border-bottom:1px solid var(--line)"><div class="rowline"><strong>' + esc((p ? p.name + ' · ' : '') + 'Unit ' + u.label) + '</strong>' +
+        h += '<div style="padding:.5rem 0;border-bottom:1px solid var(--line)"><div class="rowline"><strong>' + esc((p ? p.name + ' · ' : '') + 'Unit ' + u.label) + '</strong>' +
           '<span class="pill ' + (doneCount === checks.length ? 'green' : 'amber') + '">' + doneCount + ' of ' + checks.length + ' ready</span></div>' +
           checks.map(function (c) { return '<div class="check" style="padding:.12rem 0"><span aria-hidden="true">' + (c[1] ? '☑' : '☐') + '</span><span>' + c[0] + '</span></div>'; }).join('') + '</div>';
       });
@@ -3245,14 +3246,14 @@
       '<div class="form-actions"><button class="btn primary" type="button" id="dSave">Save JSON</button>' +
       '<button class="btn" type="button" id="dLoad">Load JSON</button>' +
       '<button class="btn danger" type="button" id="dNew">New file</button></div>' +
-      (ui.snapshot ? '<div class="alert blue" style="margin-top:.9rem"><p><span class="t">Snapshot available.</span> Before the last Load' + (ui.snapshotName ? ' of "' + esc(ui.snapshotName) + '"' : '') + ', a copy of your previous data was kept in this tab.</p><div class="form-actions"><button class="btn small" type="button" id="dRestore">Restore pre-load snapshot</button></div></div>' : '') +
+      (ui.snapshot ? '<div class="alert blue" style="margin-top:1rem"><p><span class="t">Snapshot available.</span> Before the last Load' + (ui.snapshotName ? ' of "' + esc(ui.snapshotName) + '"' : '') + ', a copy of your previous data was kept in this tab.</p><div class="form-actions"><button class="btn small" type="button" id="dRestore">Restore pre-load snapshot</button></div></div>' : '') +
       '<hr class="divider"><form id="landlordForm"><div><label>Landlord / owner name <span class="hint">— stored in the file, handy for notices</span></label><input name="landlord" value="' + esc(state.landlord || '') + '"></div>' +
       '<div class="form-actions"><button class="btn small" type="submit">Save name</button></div></form>' +
       '<hr class="divider"><h3>Deploying this app</h3>' +
       '<p class="sub">The app is a single self-contained HTML file with no server or account — the same shape as SetBook — so it can be hosted as-is on GitHub Pages (repo <span class="num">Max-Levi/PortlandRentals</span>) and your JSON file stays on your own machine.</p>' +
       '</div>' +
       '<div class="card"><h2>File preview</h2><p class="sub">Exactly what Save JSON writes to the file you choose.</p>' +
-      '<pre class="num" style="white-space:pre-wrap;word-break:break-word;max-height:34rem;overflow:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:.8rem;font-size:.78rem">' + esc(JSON.stringify(state, null, 2)) + '</pre></div></div>';
+      '<pre class="num" style="white-space:pre-wrap;word-break:break-word;max-height:34rem;overflow:auto;background:var(--surface-2);border:1px solid var(--line);border-radius: var(--radius-sm);padding:.75rem;font-size:.75rem">' + esc(JSON.stringify(state, null, 2)) + '</pre></div></div>';
 
       $('#dSave', el).addEventListener('click', saveJSON);
       $('#dLoad', el).addEventListener('click', loadJSON);
