@@ -964,6 +964,10 @@
                recorded is not outstanding, so it leaves the register
                entirely; one that was recorded stays as completed. */
             if (r.status === 'retention-expired' && !cs.done) return;
+            /* Same for lead on a renewal: exempt under 40 CFR
+               §745.101(d), so an unrecorded one is not outstanding and
+               leaves the register; a recorded one stays as completed. */
+            if (r.status === 'renewal-exempt' && !cs.done) return;
             var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0] || { name: r.docId, url: '', urlLabel: '' };
             var daysOut = null;
             if (!cs.done && l.startDate) daysOut = Math.max(0, daysBetween(l.startDate, todayISO()));
@@ -1159,7 +1163,7 @@
           shown.map(function (r) {
             var whyShort = r.why.split('.')[0] + '.';
             return '<tr class="clickable" data-reg-goto="' + r.unitId + ':' + r.leaseId + '" title="Open lease page"><td><strong>' + esc(r.propName + ' · Unit ' + r.unitLabel) + '</strong><br><span class="sub">' + esc(r.tenant || 'Tenant not recorded') + ' · from ' + fmtDate(r.leaseStart) + '</span></td>' +
-              '<td><strong>' + esc(r.docName) + '</strong>' + (r.status === 'conditional' ? ' <span class="pill amber">If pre-1978</span>' : '') + (r.status === 'retention-expired' ? ' <span class="pill">Retention expired</span>' : '') + '</td>' +
+              '<td><strong>' + esc(r.docName) + '</strong>' + (r.status === 'conditional' ? ' <span class="pill amber">If pre-1978</span>' : '') + (r.status === 'retention-expired' ? ' <span class="pill">Retention expired</span>' : '') + (r.status === 'renewal-exempt' ? ' <span class="pill">Renewal exempt</span>' : '') + '</td>' +
               '<td class="sub">' + esc(whyShort) + '</td>' +
               '<td>' + (r.done ? '<span class="pill green">Done</span>' : '<span class="pill amber">Outstanding</span>') + '</td>' +
               '<td class="sub">' + (r.givenDate ? fmtDate(r.givenDate) : '—') + '</td>' +
@@ -1814,7 +1818,7 @@
           }
           return '<tr><td><strong>' + esc(doc.name) + '</strong>' + (r.status === 'conditional' ? ' <span class="pill amber">If pre-1978</span>' : '') + '</td>' +
             '<td class="sub">' + esc(r.reason) + '</td>' +
-            '<td><label class="check" style="padding:0"><input type="checkbox" data-lease-doc-check="' + key + '"' + (cs.done ? ' checked' : '') + ' aria-label="Check off ' + esc(doc.name) + ' for this lease"><span>' + (cs.done ? '<span class="pill green">Done</span>' : (r.status === 'retention-expired' ? '<span class="pill">Retention expired</span>' : '<span class="pill amber">Outstanding</span>')) + '</span></label></td>' +
+            '<td><label class="check" style="padding:0"><input type="checkbox" data-lease-doc-check="' + key + '"' + (cs.done ? ' checked' : '') + ' aria-label="Check off ' + esc(doc.name) + ' for this lease"><span>' + (cs.done ? '<span class="pill green">Done</span>' : (r.status === 'retention-expired' ? '<span class="pill">Retention expired</span>' : (r.status === 'renewal-exempt' ? '<span class="pill">Renewal exempt</span>' : '<span class="pill amber">Outstanding</span>'))) + '</span></label></td>' +
             '<td class="sub">' + (cs.givenDate ? fmtDate(cs.givenDate) : '—') + '</td>' +
             '<td>' + myDocCellHTML(l, r, cs) + '</td>' +
             '<td class="sub">' + (doc.url ? '<a href="' + esc(doc.url) + '" target="_blank" rel="noopener">' + esc(doc.urlLabel || 'Open official source') + '</a>' : (r.docId === 'lease' ? 'Landlord\u2019s own document — no official form' : 'No official form — landlord-drafted')) + '</td></tr>';
@@ -2162,7 +2166,7 @@
       var info = getLeaseDocRequirements(u, l);
       var t = info.turnover;
       var actionable = info.list.filter(function (r) { return r.status === 'required' || r.status === 'conditional'; });
-      var notReq = info.list.filter(function (r) { return r.status === 'not-required' || r.status === 'retention-expired'; });
+      var notReq = info.list.filter(function (r) { return r.status === 'not-required' || r.status === 'retention-expired' || r.status === 'renewal-exempt'; });
       var doneCount = actionable.filter(function (r) { return checkStateFor(l, r.docId).done; }).length;
       var h = '<div style="margin-top:.75rem;border-top:1px solid var(--line);padding-top:.75rem"><div class="rowline"><h3 style="font-size:1rem;margin:0">Documents for this lease signing' + (leaseYear(l) ? ' · ' + leaseYear(l) : '') + '</h3>' +
         '<span class="quietlabel">' + esc(t.label) + '</span>' +
@@ -2314,6 +2318,7 @@
       h += '<p class="sub" style="margin:.25rem 0 .25rem">Previous lease: ' + esc(r.prev.tenant || 'Tenant not recorded') + ' at <strong class="num">' + money(r.prevRent) + '/mo</strong>' +
         (r.tKnown ? (r.isTurn ? ' · <strong>Turnover detected</strong> — the tenant name differs from the previous lease, so the 5% new-tenancy component applies.' : ' · Same tenant as the previous lease — renewal, so no new-tenancy component.') : ' · Type the tenant name to detect turnover against the previous lease.') +
         (form.startDate.value ? '' : ' Enter the lease start date to pin down the AIP year and the banked balance at that date.') + '</p>' +
+        ((r.tKnown && !r.isTurn && (function () { var pr = propById(u.propertyId); return !pr || (pr.pre1978 || 'unknown') !== 'no'; })()) ? '<div class="alert amber" style="margin:.5rem 0"><p><span class="t">Lead disclosure on a renewal.</span> This is a renewal, so the federal lead disclosure is normally exempt (40 CFR §745.101(d)) — <strong>but only if nothing lead-related has changed</strong> since the original disclosure. If any new lead information has come up — a new inspection or report, newly discovered or deteriorated paint, lead work in common areas — the lead pamphlet and disclosure form <strong>are required again</strong> for this renewal. The renewal\u2019s checklist keeps both lead items checkable so you can record them; they just aren\u2019t counted as outstanding.</p></div>' : '') +
         '<div class="sub">Maximum lawful starting rent</div><div class="big num">' + money(r.maxRent) + '<span style="font-size:1rem;font-weight:600">/mo</span></div>' +
         '<div class="calc-line"><span>AIP ' + (r.aipPct == null ? '—' : r.aipPct + '%') + ' of previous rent (' + (r.year == null ? 'year?' : r.year) + ')' + (r.aipEstimated ? ' — <strong>estimate — AIP for ' + r.year + ' not yet published</strong>, using the most recent published AIP' : '') + '</span><span class="amt">' + money(r.aipAmt) + '</span></div>' +
         '<div class="calc-line"><span>New tenancy — 5% of Base Rent ' + money(r.base) + '</span><span class="amt">' + money(r.ntAmt) + '</span></div>' +
@@ -2645,12 +2650,12 @@
           when: 'At lease signing — pre-1978 housing only',
           ack: 'Receipt is acknowledged by the tenant on the lead disclosure form.',
           url: 'https://www.epa.gov/lead/protect-your-family-lead-your-home', urlLabel: 'EPA pamphlet page',
-          note: 'Applies only to housing built before 1978.', verified: VERIFIED_DEFAULT },
+          note: 'Applies only to housing built before 1978. Renewals of an existing lease are exempt under 40 CFR §745.101(d) where the full disclosure was already made and no new lead information has come up since — if anything lead-related has changed, give it again at the renewal.', verified: VERIFIED_DEFAULT },
         { id: 'lead-disclosure', name: 'Lead Based Paint Disclosure Form', issuer: 'State of Maine form (as listed in Portland\u2019s Rental Housing Rights document)',
           when: 'At lease signing — pre-1978 housing only',
           ack: 'Tenant acknowledgement required on the form.',
           url: 'http://www.maine.gov/dep/waste/lead/documents/lease.pdf', urlLabel: 'Maine lead disclosure form (PDF)',
-          note: 'Applies only to housing built before 1978.', verified: VERIFIED_DEFAULT },
+          note: 'Applies only to housing built before 1978. Renewals of an existing lease are exempt under 40 CFR §745.101(d) where the full disclosure was already made and no new lead information has come up since — if anything lead-related has changed, disclose again at the renewal.', verified: VERIFIED_DEFAULT },
         { id: 'smoking', name: 'Smoking Policy Disclosure', issuer: 'The landlord — no official form exists',
           when: 'Written notice before the tenant signs the lease or pays a deposit',
           ack: 'Signed tenant acknowledgement required — unless the smoking policy is stated in the lease itself, in which case a separate notice is not needed.',
@@ -2772,7 +2777,9 @@
        Every lease signing is a tenancy event. Whether it is a turnover
        (new tenants) or a renewal (same tenant) is inferred from the
        previous lease — see turnoverForLease. Both get the signing
-       packet; lead documents depend on the property's pre-1978 status. */
+       packet; lead documents depend on the property's pre-1978 status
+       — except on a renewal, where lead is 'renewal-exempt' under
+       40 CFR §745.101(d) (addable, not outstanding). */
     /* The rights-document duty (\u00a76-238) attaches at the commencement
        of a rental \u2014 and neither the ordinance nor the document itself
        existed before the ordinance took effect on Dec 6, 2020, so a
@@ -2822,7 +2829,22 @@
       else if (rightsRequiredForLease(lease)) list.push(req('rights', 'required', why + ' Signed acknowledgement kept 3 years (§6-238).'));
       else list.push(req('rights', 'not-required', 'Not needed for this lease. It began before Portland\u2019s rent control ordinance took effect on Dec 6, 2020, and \u00a76-238 requires the rights document at the commencement of a rental \u2014 so a lease that was already running, even one that crossed Dec 6, 2020, did not require it mid-lease (the document did not exist yet). It becomes required at the next lease signing, and again whenever the city updates the document.'));
       list.push(req('energy', 'required', why + ' Must be given before the tenant signs the lease or pays a deposit.'));
-      if (pre === 'yes') { list.push(req('lead-pamphlet', 'required', why + ' Property is pre-1978 housing.')); list.push(req('lead-disclosure', 'required', why + ' Property is pre-1978 housing.')); }
+      if (!t.isNewTenant && pre !== 'no') {
+        /* Renewals: the federal lead disclosure rule (40 CFR
+           §745.101(d)) exempts renewals of an existing lease where the
+           landlord already made the full disclosure and no new lead
+           information has come into the landlord's possession since.
+           So on a renewal the lead items stay on the checklist —
+           checkable, with date and My-document link — but are NOT
+           counted as outstanding. If anything lead-related HAS changed
+           (new inspection/report, newly known or deteriorated paint),
+           the disclosure is required again; the lease form's panel
+           warns about exactly that while a renewal is being set up.
+           (User decision 2026-12-09.) */
+        var leadWhy = 'Not counted as outstanding for a renewal. Federal law (40 CFR §745.101(d)) exempts renewals of an existing lease where the landlord already made the full lead disclosure and no new lead information has come up since. If anything lead-related HAS changed — a new inspection or report, newly discovered or deteriorated paint, lead work in common areas — the disclosure is required again for this renewal. You can still check this off and store a copy if you give it.' + (pre === 'unknown' ? ' This applies only if the property was built before 1978 — set “Built before 1978?” on the property to confirm.' : ' Property is pre-1978 housing.');
+        list.push(req('lead-pamphlet', 'renewal-exempt', leadWhy)); list.push(req('lead-disclosure', 'renewal-exempt', leadWhy));
+      }
+      else if (pre === 'yes') { list.push(req('lead-pamphlet', 'required', why + ' Property is pre-1978 housing.')); list.push(req('lead-disclosure', 'required', why + ' Property is pre-1978 housing.')); }
       else if (pre === 'no') { list.push(req('lead-pamphlet', 'not-required', 'Not required — property was not built before 1978.')); list.push(req('lead-disclosure', 'not-required', 'Not required — property was not built before 1978.')); }
       else { list.push(req('lead-pamphlet', 'conditional', why + ' Required ONLY if the property was built before 1978 — set “Built before 1978?” on the property to confirm.')); list.push(req('lead-disclosure', 'conditional', why + ' Required ONLY if the property was built before 1978 — set “Built before 1978?” on the property to confirm.')); }
       list.push(req('smoking', 'required', why + ' Written notice before signing / deposit, unless the policy is in the lease itself.'));
