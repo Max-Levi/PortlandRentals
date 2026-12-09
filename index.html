@@ -959,8 +959,12 @@
           var info = getLeaseDocRequirements(u, l);
           info.list.forEach(function (r) {
             if (r.status === 'not-required') return;
-            var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0] || { name: r.docId, url: '', urlLabel: '' };
             var cs = checkStateFor(l, r.docId);
+            /* A retention-expired acknowledgement that was never
+               recorded is not outstanding, so it leaves the register
+               entirely; one that was recorded stays as completed. */
+            if (r.status === 'retention-expired' && !cs.done) return;
+            var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0] || { name: r.docId, url: '', urlLabel: '' };
             var daysOut = null;
             if (!cs.done && l.startDate) daysOut = Math.max(0, daysBetween(l.startDate, todayISO()));
             rows.push({ unitId: u.id, leaseId: l.id, docId: r.docId, propName: p ? p.name : '', unitLabel: u.label, tenant: l.tenant || '', leaseStart: l.startDate, docName: doc.name, why: r.reason, status: r.status, done: cs.done, givenDate: cs.givenDate, daysOut: daysOut, myDocUrl: cs.myDocUrl, officialUrl: doc.url || '', officialLabel: doc.urlLabel || 'Official source' });
@@ -1155,7 +1159,7 @@
           shown.map(function (r) {
             var whyShort = r.why.split('.')[0] + '.';
             return '<tr class="clickable" data-reg-goto="' + r.unitId + ':' + r.leaseId + '" title="Open lease page"><td><strong>' + esc(r.propName + ' · Unit ' + r.unitLabel) + '</strong><br><span class="sub">' + esc(r.tenant || 'Tenant not recorded') + ' · from ' + fmtDate(r.leaseStart) + '</span></td>' +
-              '<td><strong>' + esc(r.docName) + '</strong>' + (r.status === 'conditional' ? ' <span class="pill amber">If pre-1978</span>' : '') + '</td>' +
+              '<td><strong>' + esc(r.docName) + '</strong>' + (r.status === 'conditional' ? ' <span class="pill amber">If pre-1978</span>' : '') + (r.status === 'retention-expired' ? ' <span class="pill">Retention expired</span>' : '') + '</td>' +
               '<td class="sub">' + esc(whyShort) + '</td>' +
               '<td>' + (r.done ? '<span class="pill green">Done</span>' : '<span class="pill amber">Outstanding</span>') + '</td>' +
               '<td class="sub">' + (r.givenDate ? fmtDate(r.givenDate) : '—') + '</td>' +
@@ -1317,7 +1321,7 @@
         if (num(u.baseRent) == null) alerts.push({ cls: 'amber', t: where + ': no Base Rent recorded', b: 'Base Rent (rent charged June 1, 2020, or first rent for newer units) is required for the 5% new-tenancy calculation and must be provable at registration (§6-233).' });
         if (leasesForUnit(u.id).length && !regFiled(u.id, cy)) alerts.push({ cls: 'amber', t: where + ': ' + cy + ' city registration not marked filed', b: 'Annual registration is due Dec 31, ' + cy + ' at $55/unit (§6-151(c)). Mark it filed in the unit\u2019s derived annual view.' });
         var cl = leaseOnDate(u.id, todayISO());
-        if (cl && cl.tenant && !cl.rightsAck && rightsRequiredForLease(cl)) alerts.push({ cls: 'amber', t: where + ': no signed rights-document acknowledgement for the current lease', b: 'The Rental Housing Rights document must be given at the start of tenancy and on any update, with the signed acknowledgement kept 3 years (§6-238).' });
+        if (cl && cl.tenant && rightsAckStatus(cl) === 'missing') alerts.push({ cls: 'amber', t: where + ': no signed rights-document acknowledgement for the current lease', b: 'The Rental Housing Rights document must be given at the start of tenancy and on any update, with the signed acknowledgement kept 3 years (§6-238).' });
         if (cl && cl.endDate) { var ed = daysUntil(cl.endDate); if (ed != null && ed >= 0 && ed <= 45) alerts.push({ cls: 'amber', t: where + ': lease ends ' + fmtDate(cl.endDate), b: 'This lease ends in ' + ed + ' day' + (ed === 1 ? '' : 's') + '. Add the renewal or the next tenancy\u2019s lease when it is signed — turnover will be inferred from the tenant name.' }); }
         if (!cl && latestLease(u.id)) alerts.push({ cls: 'amber', t: where + ': vacant today', b: 'No lease covers today\u2019s date. If a tenancy is running, add its lease; rent-on-a-date reads vacant until you do.' });
       });
@@ -1810,7 +1814,7 @@
           }
           return '<tr><td><strong>' + esc(doc.name) + '</strong>' + (r.status === 'conditional' ? ' <span class="pill amber">If pre-1978</span>' : '') + '</td>' +
             '<td class="sub">' + esc(r.reason) + '</td>' +
-            '<td><label class="check" style="padding:0"><input type="checkbox" data-lease-doc-check="' + key + '"' + (cs.done ? ' checked' : '') + ' aria-label="Check off ' + esc(doc.name) + ' for this lease"><span>' + (cs.done ? '<span class="pill green">Done</span>' : '<span class="pill amber">Outstanding</span>') + '</span></label></td>' +
+            '<td><label class="check" style="padding:0"><input type="checkbox" data-lease-doc-check="' + key + '"' + (cs.done ? ' checked' : '') + ' aria-label="Check off ' + esc(doc.name) + ' for this lease"><span>' + (cs.done ? '<span class="pill green">Done</span>' : (r.status === 'retention-expired' ? '<span class="pill">Retention expired</span>' : '<span class="pill amber">Outstanding</span>')) + '</span></label></td>' +
             '<td class="sub">' + (cs.givenDate ? fmtDate(cs.givenDate) : '—') + '</td>' +
             '<td>' + myDocCellHTML(l, r, cs) + '</td>' +
             '<td class="sub">' + (doc.url ? '<a href="' + esc(doc.url) + '" target="_blank" rel="noopener">' + esc(doc.urlLabel || 'Open official source') + '</a>' : (r.docId === 'lease' ? 'Landlord\u2019s own document — no official form' : 'No official form — landlord-drafted')) + '</td></tr>';
@@ -1826,6 +1830,7 @@
       var cbLease = computeBanked(u.id);
       var pl = cbLease.perLease[l.id] || null;
       var coversToday = leaseCovers(l, todayISO());
+      var ras = rightsAckStatus(l);
       var incParts = [];
       if (num(l.incAip)) incParts.push('AIP ' + money(num(l.incAip)));
       if (num(l.incNewTenancy)) incParts.push('new tenancy ' + money(num(l.incNewTenancy)));
@@ -1839,7 +1844,7 @@
         (leaseYear(l) ? '<span class="pill" title="Inferred from the lease start date — a lease has no year of its own">' + leaseYear(l) + ' lease</span> ' : '') +
         (coversToday ? '<span class="pill green">Current lease</span> ' : '') +
         (t.gapDays > 0 ? '<span class="pill amber">' + t.gapDays + '-day vacancy before this lease</span> ' : '') +
-        '<span class="pill ' + (l.rightsAck ? 'green' : (rightsRequiredForLease(l) ? 'amber' : '')) + '">' + (l.rightsAck ? 'Rights doc acknowledged' : (rightsRequiredForLease(l) ? 'Rights ack missing' : 'Rights doc not required')) + '</span></div>' +
+        '<span class="pill ' + (ras === 'acknowledged' ? 'green' : (ras === 'missing' ? 'amber' : '')) + '">' + (ras === 'acknowledged' ? 'Rights doc acknowledged' : (ras === 'missing' ? 'Rights ack missing' : (ras === 'retention-expired' ? 'Rights retention expired' : 'Rights doc not required'))) + '</span></div>' +
         '</div>' +
         '<button class="btn small" type="button" data-edit-lease-page="' + l.id + '">Edit lease</button>' +
         '<button class="btn small danger" type="button" data-lease-del="' + l.id + '">Delete lease</button></div>' +
@@ -1855,7 +1860,7 @@
         termRow('Increase at this lease', incParts.length ? incParts.join(' + ') : '—') +
         termRow('Banked rent (computed)', pl ? 'Rent change at this lease: allowance <span class="num">' + money(pl.allowance) + '</span> (AIP <span class="num">' + money(pl.aipAmt) + '</span>' + (pl.ntAmt ? ' + new tenancy <span class="num">' + money(pl.ntAmt) + '</span>' : '') + ') · earned <span class="num">' + money(pl.earned) + '</span> · used <span class="num">' + money(pl.used) + '</span> · <strong>balance after: <span class="num">' + money(be) + '</span></strong>' : 'No rent change at this lease · <strong>banked balance in effect: <span class="num">' + money(be) + '</span></strong>') +
         termRow('Increase notice → effective', (l.noticeDate ? fmtDate(l.noticeDate) : '—') + ' → ' + (l.effectiveDate ? fmtDate(l.effectiveDate) : '—')) +
-        termRow('Rights acknowledgement', l.rightsAck ? 'On file' + (l.rightsAckDate ? ' · ' + fmtDate(l.rightsAckDate) : '') + ' <span class="sub">(keep the signed copy 3 years)</span>' : (rightsRequiredForLease(l) ? 'Not on file' : 'Not on file <span class="sub">\u2014 not required: this lease began before the ordinance took effect (Dec 6, 2020)</span>')) +
+        termRow('Rights acknowledgement', ras === 'acknowledged' ? 'On file' + (l.rightsAckDate ? ' · ' + fmtDate(l.rightsAckDate) : '') + ' <span class="sub">(keep the signed copy 3 years)</span>' : (ras === 'missing' ? 'Not on file' : (ras === 'retention-expired' ? 'Not on file <span class="sub">\u2014 retention period expired: \u00a76-238(c) requires keeping the signed acknowledgement for 3 years and that period has run, so it is not counted as outstanding; you can still record it on the checklist below if you kept a copy</span>' : 'Not on file <span class="sub">\u2014 not required: this lease began before the ordinance took effect (Dec 6, 2020)</span>'))) +
         (l.notes ? termRow('Notes', esc(l.notes)) : '') +
         '</tbody></table>' +
         '</div>';
@@ -2157,7 +2162,7 @@
       var info = getLeaseDocRequirements(u, l);
       var t = info.turnover;
       var actionable = info.list.filter(function (r) { return r.status === 'required' || r.status === 'conditional'; });
-      var notReq = info.list.filter(function (r) { return r.status === 'not-required'; });
+      var notReq = info.list.filter(function (r) { return r.status === 'not-required' || r.status === 'retention-expired'; });
       var doneCount = actionable.filter(function (r) { return checkStateFor(l, r.docId).done; }).length;
       var h = '<div style="margin-top:.75rem;border-top:1px solid var(--line);padding-top:.75rem"><div class="rowline"><h3 style="font-size:1rem;margin:0">Documents for this lease signing' + (leaseYear(l) ? ' · ' + leaseYear(l) : '') + '</h3>' +
         '<span class="quietlabel">' + esc(t.label) + '</span>' +
@@ -2197,7 +2202,7 @@
         '<span class="quietlabel">' + esc(t.label) + '</span>' +
         (coversToday ? '<span class="pill green">Current lease</span>' : '') +
         (t.gapDays > 0 ? '<span class="pill amber">' + t.gapDays + '-day vacancy before this lease</span>' : '') +
-        '<span class="pill ' + (l.rightsAck ? 'green' : (rightsRequiredForLease(l) ? 'amber' : '')) + '">' + (l.rightsAck ? 'Rights doc acknowledged' : (rightsRequiredForLease(l) ? 'Rights ack missing' : 'Rights doc not required')) + '</span>' +
+        '<span class="pill ' + (rightsAckStatus(l) === 'acknowledged' ? 'green' : (rightsAckStatus(l) === 'missing' ? 'amber' : '')) + '">' + (rightsAckStatus(l) === 'acknowledged' ? 'Rights doc acknowledged' : (rightsAckStatus(l) === 'missing' ? 'Rights ack missing' : (rightsAckStatus(l) === 'retention-expired' ? 'Rights retention expired' : 'Rights doc not required'))) + '</span>' +
         '<span style="flex:1"></span>' +
         '<button class="btn small" type="button" data-lease-edit="' + l.id + '">Edit</button>' +
         '<button class="btn small danger" type="button" data-lease-del="' + l.id + '">Delete</button></div>' +
@@ -2776,6 +2781,27 @@
        updates the document. (User decision 2026-11-30.) */
     var ORDINANCE_EFFECTIVE = '2020-12-06';
     function rightsRequiredForLease(l) { return !(l && l.startDate && l.startDate < ORDINANCE_EFFECTIVE); }
+    /* Retention of the signed acknowledgement (\u00a76-238(c)): it must be
+       kept at least 3 years, counted from the acknowledgement date when
+       one is recorded, otherwise from the lease start (the original
+       delivery). Once that period has run, an acknowledgement that was
+       never recorded is no longer counted as outstanding \u2014 the
+       checklist still offers the check-off for landlords who kept a
+       copy. (User decision 2026-12-08.) */
+    function rightsRetentionInfo(l) {
+      var cs = (l && l.checklist && l.checklist.rights) || {};
+      var ackRef = (l && l.rightsAckDate) || cs.ackDate || cs.givenDate || '';
+      var ref = ackRef || (l && l.startDate) || '';
+      if (!ref) return { expired: false, refDate: '', expiryDate: '', basis: 'lease start' };
+      var expiry = addYearsISO(ref, 3);
+      return { expired: expiry <= todayISO(), refDate: ref, expiryDate: expiry, basis: ackRef ? 'acknowledgement' : 'lease start' };
+    }
+    function rightsAckStatus(l) {
+      if (l && l.rightsAck) return 'acknowledged';
+      if (!rightsRequiredForLease(l)) return 'not-required';
+      if (rightsRetentionInfo(l).expired) return 'retention-expired';
+      return 'missing';
+    }
     function getLeaseDocRequirements(unit, lease) {
       var prop = propById(unit.propertyId);
       var pre = prop ? (prop.pre1978 || 'unknown') : 'unknown';
@@ -2791,7 +2817,9 @@
       list.push(req('lease', 'required', t.isNewTenant
         ? 'The signed lease agreement itself for this tenancy — required for every lease, new tenancy or renewal. Check off when signed by both parties, give the tenant a copy, and store the link to your signed copy as “My document”.'
         : 'The signed lease agreement itself for this renewal — required for every lease, new tenancy or renewal. Check off when signed by both parties, give the tenant a copy, and store the link to your signed copy as “My document”.'));
-      if (rightsRequiredForLease(lease)) list.push(req('rights', 'required', why + ' Signed acknowledgement kept 3 years (§6-238).'));
+      var rri = rightsRequiredForLease(lease) ? rightsRetentionInfo(lease) : null;
+      if (rri && rri.expired) list.push(req('rights', 'retention-expired', 'Retention period expired. \u00a76-238(c) requires the signed acknowledgement to be kept for at least 3 years, counted from ' + (rri.basis === 'acknowledgement' ? 'the acknowledgement date' : 'the lease start') + ' (' + fmtDate(rri.refDate) + ') \u2014 that period ended ' + fmtDate(rri.expiryDate) + '. You can still check this off and store your copy if you kept it, but it is not counted as outstanding.'));
+      else if (rightsRequiredForLease(lease)) list.push(req('rights', 'required', why + ' Signed acknowledgement kept 3 years (§6-238).'));
       else list.push(req('rights', 'not-required', 'Not needed for this lease. It began before Portland\u2019s rent control ordinance took effect on Dec 6, 2020, and \u00a76-238 requires the rights document at the commencement of a rental \u2014 so a lease that was already running, even one that crossed Dec 6, 2020, did not require it mid-lease (the document did not exist yet). It becomes required at the next lease signing, and again whenever the city updates the document.'));
       list.push(req('energy', 'required', why + ' Must be given before the tenant signs the lease or pays a deposit.'));
       if (pre === 'yes') { list.push(req('lead-pamphlet', 'required', why + ' Property is pre-1978 housing.')); list.push(req('lead-disclosure', 'required', why + ' Property is pre-1978 housing.')); }
@@ -3181,7 +3209,7 @@
 
       h += '<div class="grid c3">' +
         '<div class="card"><h3>Annual registration</h3><p class="sub">Every unit, every year. $55 per unit per year, due December 31. Records must show current rent, the increase over the prior year and its justification, banked rent, deposits, and beds/baths/kitchen (§6-151(c)).</p></div>' +
-        '<div class="card"><h3>Rights document</h3><p class="sub">Give the Rental Housing Rights document at the start of tenancy and on any update; keep the signed acknowledgement 3 years; post a copy in a common area (§6-238). See Documents &amp; sources for the packet tracker.</p></div>' +
+        '<div class="card"><h3>Rights document</h3><p class="sub">Give the Rental Housing Rights document at the start of tenancy and on any update; keep the signed acknowledgement 3 years; post a copy in a common area (§6-238). Once those 3 years have run, an acknowledgement you never recorded shows as \u201cRetention expired\u201d on the lease checklist \u2014 still checkable if you kept a copy, but no longer counted as outstanding. See Documents &amp; sources for the packet tracker.</p></div>' +
         '<div class="card"><h3>Money limits</h3><p class="sub">Security deposit: at most one month\u2019s rent. Application fees: none — prohibited. A landlord not in substantial compliance may not demand, accept, or retain any increase.</p></div>' +
       '</div>';
       el.innerHTML = h;
@@ -3218,7 +3246,7 @@
         ['Termination & reimbursements', '§6-237', '<p>No-cause termination requires <strong>90 days\u2019 notice</strong>; termination for cause, <strong>7 days</strong>. Short notice triggers a relocation reimbursement: <strong>60–89 days = one month\u2019s rent; 30–59 days = two months\u2019 rent</strong>.</p>'],
         ['Deposits & fees', '2022 amendment', '<p><strong>No application fees</strong> may be charged. The security deposit is capped at <strong>one month\u2019s rent</strong>. (Both rules came in with the Nov 2022 amendment.)</p>'],
         ['Tenant protections', '§§6-238–6-263', '<ul><li><strong>No source-of-income discrimination</strong> — vouchers and assistance count as income.</li><li><strong>No waiver</strong> — a tenant cannot sign away ordinance rights; lease terms that try are unenforceable.</li><li><strong>No retaliation</strong> — adverse action within 6 months of a tenant complaint is presumed retaliatory.</li><li><strong>Tenant unions</strong> may organize and file collectively, including Rent Board appeals.</li></ul>'],
-        ['Rights document', '§6-238', '<p>Give the tenant the city\u2019s Rental Housing Rights document <strong>at the start of tenancy and whenever it is updated</strong>. Keep the signed landlord/tenant acknowledgement for <strong>3 years</strong>, and post a copy in a common area. Use the May 2024 version — see Documents &amp; sources.</p>'],
+        ['Rights document', '§6-238', '<p>Give the tenant the city\u2019s Rental Housing Rights document <strong>at the start of tenancy and whenever it is updated</strong>. Keep the signed landlord/tenant acknowledgement for <strong>3 years</strong>, and post a copy in a common area. Use the May 2024 version — see Documents &amp; sources.</p><p>After the 3 years run out, an unrecorded acknowledgement is marked \u201cRetention expired\u201d in this app: it stays checkable on the lease checklist, but is not counted as outstanding.</p>'],
         ['Annual registration', '§6-151(c)', '<p>Every unit must be registered with the city <strong>every year</strong> — <strong>$55 per unit per year, due December 31</strong>. The registration record must include: current rent; the increase over the prior year and its justification; banked rent; deposits; and beds, baths, and kitchen for the unit.</p>']
       ];
       el.innerHTML = '<div class="card"><h2>Portland rent control — the rules as built into this app</h2>' +
