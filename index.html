@@ -566,6 +566,7 @@
       leaseFormOpen: false,
       lookupDate: null,      // date for the "rent on a date" lookup (defaults to today)
       editYearDocLink: null,
+      editDocsFolder: null,  // lease id whose documents-folder link is being edited
       editUnitId: null,
       editPropId: null,
       fileName: null,
@@ -1796,6 +1797,21 @@
       }
       return h;
     }
+    /* The folder where this lease\u2019s signed documents live (e.g. a
+       Drive "Final Docs" folder for the tenancy) \u2014 one link per
+       lease, stored on the lease as docsFolderUrl, edited inline like
+       the My document links. (User request 2026-12-26.) */
+    function docsFolderHTML(l) {
+      var isEditing = ui.editDocsFolder === l.id;
+      var h = '<div class="rowline" style="margin:.25rem 0 .5rem"><span class="quietlabel">Documents folder</span>';
+      if (l.docsFolderUrl) h += '<a href="' + esc(l.docsFolderUrl) + '" target="_blank" rel="noopener"><strong>Open folder \u2197</strong></a>';
+      else h += '<span class="muted">No folder link stored</span>';
+      h += '<button class="btn small ghost" type="button" data-docs-folder-edit="' + l.id + '">' + (isEditing ? 'Close' : (l.docsFolderUrl ? 'Edit link' : 'Add link')) + '</button></div>';
+      if (isEditing) {
+        h += '<form class="mydoc-form" data-docs-folder-form="' + l.id + '"><input name="docsFolderUrl" type="url" placeholder="https://drive.google.com/\u2026 \u2014 folder for this lease\u2019s documents" value="' + esc(l.docsFolderUrl || '') + '" aria-label="Documents folder link"><button class="btn small primary" type="submit">Save link</button>' + (l.docsFolderUrl ? '<button class="btn small danger" type="button" data-docs-folder-clear="' + l.id + '">Clear</button>' : '') + '<span class="muted" style="flex-basis:100%">Where this lease\u2019s signed documents live (e.g. its Drive folder). Use an http(s) URL.</span><span class="hint-err" data-link-err style="display:none;flex-basis:100%"></span></form>';
+      }
+      return h;
+    }
     function leaseChecklistTableHTML(u, l) {
       ensureStateShape();
       var info = getLeaseDocRequirements(u, l);
@@ -1805,6 +1821,7 @@
       var h = '<div class="rowline"><span class="quietlabel">' + esc(t.label) + '</span>' +
         (actionable.length ? '<span class="pill ' + (doneCount === actionable.length ? 'green' : 'amber') + '">' + doneCount + ' of ' + actionable.length + ' done</span>' : '<span class="pill green">No packet required</span>') + '</div>' +
         '<p class="sub" style="margin:.25rem 0 .5rem">' + esc(t.reason) + ' Turnover is inferred by comparing this lease\u2019s tenant and dates with the previous lease for this unit; lead documents depend on whether the property is pre-1978. Two link types, kept separate: <span class="linktag official">Official source</span> is the blank city/state/EPA form; <span class="linktag mine">My document</span> is your own signed copy for this lease.</p>';
+      h += docsFolderHTML(l);
       h += '<div class="tablewrap"><table class="ledger zebra"><thead><tr><th>Document</th><th>Why required</th><th>Status</th><th>Date given</th><th>My document</th><th>Official source</th></tr></thead><tbody>' +
         info.list.map(function (r) {
           var doc = state.docs.filter(function (d) { return d.id === r.docId; })[0] || { name: r.docId, url: '', urlLabel: '' };
@@ -2225,7 +2242,7 @@
 
     function leaseFormHTML(u, l) {
       var isNew = !l;
-      l = l || { tenant: '', startDate: '', endDate: '', rent: '', incAip: '', incNewTenancy: '', noticeDate: '', effectiveDate: '', deposit: '', rightsAck: false, rightsAckDate: '', notes: '', checklist: {} };
+      l = l || { tenant: '', startDate: '', endDate: '', rent: '', incAip: '', incNewTenancy: '', noticeDate: '', effectiveDate: '', deposit: '', rightsAck: false, rightsAckDate: '', notes: '', docsFolderUrl: '', checklist: {} };
       if (isNew) {
         var prev = latestLease(u.id);
         if (prev) {
@@ -2249,6 +2266,7 @@
         f('Increase: new-tenancy 5% ($)', 'incNewTenancy', 'number', l.incNewTenancy, '— recorded justification') +
         f('Increase notice date', 'noticeDate', 'date', l.noticeDate, '— ≥90 days before effective') +
         f('Increase effective date', 'effectiveDate', 'date', l.effectiveDate) +
+        '<div class="span2"><label>Documents folder link <span class="hint">— where this lease\u2019s signed documents live (e.g. its Drive folder)</span></label><input name="docsFolderUrl" type="url" placeholder="https://drive.google.com/\u2026" value="' + esc(l.docsFolderUrl || '') + '"></div>' +
         '<div class="span3"><label>Notes <span class="hint">— justification for the increase, notice details, anything a registration or an appeal would need</span></label><textarea name="notes">' + esc(l.notes || '') + '</textarea></div>' +
         '</div>' +
         '<div id="leaseCalcPanel" style="margin-top:1rem"></div>' +
@@ -2502,10 +2520,11 @@
           incAip: form.incAip.value, incNewTenancy: form.incNewTenancy.value,
           noticeDate: form.noticeDate.value, effectiveDate: form.effectiveDate.value,
           deposit: form.deposit.value, rightsAck: form.rightsAck.checked, rightsAckDate: form.rightsAckDate.value,
-          notes: form.notes.value.trim()
+          notes: form.notes.value.trim(), docsFolderUrl: form.docsFolderUrl.value.trim()
         };
         if (!rec.startDate) { toast('Enter the lease start date — rent and turnover are worked out from the dates.'); return; }
         if (rec.endDate && rec.endDate < rec.startDate) { toast('The end date is before the start date — fix the dates and save again.'); return; }
+        if (rec.docsFolderUrl && !validHttpUrl(rec.docsFolderUrl)) { toast('Documents folder link must be an http(s) URL — paste the full link starting with https://, or leave it blank.'); return; }
         var dep = num(rec.deposit), rent = num(rec.rent);
         var savedLeaseId = editId || null;
         if (editId) {
@@ -2620,6 +2639,17 @@
         var key = b.getAttribute('data-lease-doc-link-clear'); var parts = key.split(':'); var lid = parts[0], docId = parts.slice(1).join(':');
         var l = leaseById(lid); if (!l || !l.checklist || !l.checklist[docId]) return;
         l.checklist[docId].myDocUrl = ''; ui.editYearDocLink = null; ui.focusDocLink = null; markDirty(); toast('My document link cleared.'); renderUnits();
+      }); });
+      $$('[data-docs-folder-edit]', el).forEach(function (b) { b.addEventListener('click', function () { var lid = b.getAttribute('data-docs-folder-edit'); ui.editDocsFolder = ui.editDocsFolder === lid ? null : lid; renderUnits(); }); });
+      $$('[data-docs-folder-form]', el).forEach(function (form) { form.addEventListener('submit', function (e) {
+        e.preventDefault(); var l = leaseById(form.getAttribute('data-docs-folder-form')); if (!l) return;
+        var v = form.docsFolderUrl.value.trim();
+        if (v && !validHttpUrl(v)) { var err = form.querySelector('[data-link-err]'); if (err) { err.textContent = 'That does not look like an http(s) URL \u2014 paste the full link, starting with https://'; err.style.display = 'block'; } return; }
+        l.docsFolderUrl = v; ui.editDocsFolder = null; markDirty(); toast(v ? 'Documents folder link saved.' : 'Documents folder link cleared.'); renderUnits();
+      }); });
+      $$('[data-docs-folder-clear]', el).forEach(function (b) { b.addEventListener('click', function () {
+        var l = leaseById(b.getAttribute('data-docs-folder-clear')); if (!l) return;
+        l.docsFolderUrl = ''; ui.editDocsFolder = null; markDirty(); toast('Documents folder link cleared.'); renderUnits();
       }); });
     }
 
@@ -2749,6 +2779,7 @@
         if (l.startDate == null) l.startDate = '';
         if (l.endDate == null) l.endDate = '';
         if (l.tenant == null) l.tenant = '';
+        if (l.docsFolderUrl == null) l.docsFolderUrl = '';
         /* Leases never store a year — it is always inferred from the
            start date (see leaseYear). Drop one if an older file has it,
            so it can never disagree with the dates. */
@@ -2909,7 +2940,7 @@
         '</div>' +
         '<p class="sub" style="margin-top:.5rem">Statute: <a href="' + esc(LINK.statute) + '" target="_blank" rel="noopener">Rent Control &amp; Tenant Protections, Ch. 6 Art. XII–XIII (§§6-230–6-263), Nov 2022 amendment (city-hosted)</a> · <a href="' + esc(LINK.housingSafety) + '" target="_blank" rel="noopener">Housing Safety &amp; Rent Control page</a> · Links last verified ' + fmtDate(VERIFIED_DEFAULT) + '.</p></div>';
 
-      h += '<p class="sub" style="margin:.25rem 0 1rem">For each document: who issues it, when it must be given, the acknowledgement you must keep, the source link, and a per-tenancy tracker. <strong>Per-lease checklists</strong> live on each lease page (Properties → unit → lease) — what is required for that signing is worked out from the inferred turnover: whether the tenant changed from the previous lease (new tenancy) or stayed on (renewal). Two link types, kept separate everywhere: <span class="linktag official">Official source</span> is the city/state/EPA form, and <span class="linktag mine">My document</span> is your own stored copy for that specific lease/tenancy (e.g. a Drive link to the signed form). Both are stored in your JSON file.</p>';
+      h += '<p class="sub" style="margin:.25rem 0 1rem">For each document: who issues it, when it must be given, the acknowledgement you must keep, the source link, and a per-tenancy tracker. <strong>Per-lease checklists</strong> live on each lease page (Properties → unit → lease) — what is required for that signing is worked out from the inferred turnover: whether the tenant changed from the previous lease (new tenancy) or stayed on (renewal). Two link types, kept separate everywhere: <span class="linktag official">Official source</span> is the city/state/EPA form, and <span class="linktag mine">My document</span> is your own stored copy for that specific lease/tenancy (e.g. a Drive link to the signed form). Both are stored in your JSON file. Each lease can also store a <strong>documents folder</strong> link \u2014 the folder where that tenancy\u2019s signed documents live \u2014 set on the lease page above its checklist, or in the lease form.</p>';
 
       state.docs.forEach(function (d) { h += docCardHTML(d); });
       el.innerHTML = h;
